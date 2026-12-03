@@ -264,18 +264,16 @@ public:
                 rpaFiles.push_back(entry.path());
             }
         }
-        state.progressTotal.store(static_cast<int>(rpaFiles.size()));
-        state.progressCurrent.store(0);
         if (rpaFiles.empty()) { state.AppendLog("[-] Nenhum .rpa encontrado."); return; }
 
-        fs::path outRoot = state.currentDir / "extraido";
-        fs::create_directories(outRoot, ec);
-        int removed = 0;
+        struct LoadedRpa { fs::path path; uint64_t key; IndexMap entries; };
+        std::vector<LoadedRpa> loadedList;
+        int totalInternalFiles = 0;
 
         for (const auto& rpaPath : rpaFiles) {
             std::ifstream in(rpaPath, std::ios::binary);
             std::string header;
-            if (!in.is_open() || !std::getline(in, header)) { state.progressCurrent.fetch_add(1); continue; }
+            if (!in.is_open() || !std::getline(in, header)) continue;
             std::istringstream hs(header);
             std::string magic, offHex, keyHex;
             hs >> magic >> offHex >> keyHex;
@@ -286,35 +284,63 @@ public:
             ByteBuffer comp((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
             ByteBuffer rawPickle;
             IndexMap idxMap;
-            if (!ZlibDecompress(comp, rawPickle) || !PickleReader(rawPickle).ParseRpaIndex(idxMap)) {
+            if (ZlibDecompress(comp, rawPickle) && PickleReader(rawPickle).ParseRpaIndex(idxMap)) {
+                totalInternalFiles += static_cast<int>(idxMap.size());
+                loadedList.push_back(LoadedRpa{rpaPath, key, std::move(idxMap)});
+            } else {
                 state.AppendLog("[-] Falha no índice: " + rpaPath.filename().string());
-                state.progressCurrent.fetch_add(1);
-                continue;
             }
+        }
+
+        state.progressTotal.store(totalInternalFiles);
+        state.progressCurrent.store(0);
+        state.AppendLog("[+] Extraindo " + std::to_string(totalInternalFiles) + " arquivos de " + std::to_string(loadedList.size()) + " RPA...");
+
+        fs::path outRoot = state.currentDir / "extraido";
+        fs::create_directories(outRoot, ec);
+        std::unordered_set<std::string> createdDirs;
+        std::vector<char> writeBuf(262144, 0);
+        ByteBuffer ioBuf(262144, 0);
+        int removed = 0;
+
+        for (const auto& rpa : loadedList) {
+            if (state.cancelRequested.load()) break;
+            std::ifstream in(rpa.path, std::ios::binary);
+            if (!in.is_open()) continue;
             bool ok = true;
-            for (const auto& item : idxMap) {
-                uint64_t off = item.second.offset ^ key;
-                uint64_t len = item.second.length ^ key;
+
+            for (const auto& item : rpa.entries) {
+                if (state.cancelRequested.load()) { ok = false; break; }
+                uint64_t off = item.second.offset ^ rpa.key;
+                uint64_t len = item.second.length ^ rpa.key;
                 fs::path dest = outRoot / fs::path(item.first);
-                fs::create_directories(dest.parent_path(), ec);
+                std::string parentStr = dest.parent_path().string();
+                if (createdDirs.insert(parentStr).second) {
+                    fs::create_directories(dest.parent_path(), ec);
+                }
+
                 std::ofstream out(dest, std::ios::binary | std::ios::trunc);
+                out.rdbuf()->pubsetbuf(writeBuf.data(), static_cast<std::streamsize>(writeBuf.size()));
                 if (!out.is_open()) { ok = false; break; }
-                if (!item.second.prefix.empty()) out.write(item.second.prefix.data(), static_cast<std::streamsize>(item.second.prefix.size()));
+
+                if (!item.second.prefix.empty()) {
+                    out.write(item.second.prefix.data(), static_cast<std::streamsize>(item.second.prefix.size()));
+                }
                 uint64_t rem = len - item.second.prefix.size();
                 in.seekg(static_cast<std::streamoff>(off), std::ios::beg);
-                ByteBuffer buf(std::min<uint64_t>(rem, 65536), 0);
                 while (rem > 0 && in) {
-                    size_t chunk = static_cast<size_t>(std::min<uint64_t>(rem, buf.size()));
-                    in.read(reinterpret_cast<char*>(buf.data()), static_cast<std::streamsize>(chunk));
-                    out.write(reinterpret_cast<const char*>(buf.data()), static_cast<std::streamsize>(chunk));
+                    size_t chunk = static_cast<size_t>(std::min<uint64_t>(rem, ioBuf.size()));
+                    in.read(reinterpret_cast<char*>(ioBuf.data()), static_cast<std::streamsize>(chunk));
+                    out.write(reinterpret_cast<const char*>(ioBuf.data()), static_cast<std::streamsize>(chunk));
                     rem -= chunk;
                 }
+                state.progressCurrent.fetch_add(1);
             }
             in.close();
-            if (ok && fs::remove(rpaPath, ec)) ++removed;
-            state.progressCurrent.fetch_add(1);
+            if (ok && !state.cancelRequested.load() && fs::remove(rpa.path, ec)) ++removed;
         }
-        state.AppendLog("[✓] RPA extraídos e removidos: " + std::to_string(removed) + "/" + std::to_string(rpaFiles.size()));
+        if (state.cancelRequested.load()) state.AppendLog("[!] Extração cancelada pelo usuário.");
+        else state.AppendLog("[✓] RPA extraídos: " + std::to_string(removed) + "/" + std::to_string(loadedList.size()));
     }
 
     static void RunPackRpa(SuiteState& state) {

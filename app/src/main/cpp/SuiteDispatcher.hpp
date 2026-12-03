@@ -15,6 +15,7 @@ public:
     std::thread workerThread;
 
     ~SuiteController() {
+        app.state.cancelRequested.store(true);
         if (workerThread.joinable()) workerThread.join();
     }
 
@@ -35,6 +36,7 @@ public:
         if (app.state.isBusy.exchange(true)) return;
         if (workerThread.joinable()) workerThread.join();
 
+        app.state.cancelRequested.store(false);
         app.state.progressCurrent.store(0);
         app.state.progressTotal.store(0);
         app.state.taskStartMs.store(SuiteState::NowMs());
@@ -79,8 +81,13 @@ public:
                     break;
             }
 
+            bool wasCancelled = app.state.cancelRequested.load();
             app.state.isBusy.store(false);
-            ctx.Toast("Tarefa concluída!", ctx.style.success, 2500);
+            if (wasCancelled) {
+                ctx.Toast("Tarefa cancelada!", ctx.style.warning, 2500);
+            } else {
+                ctx.Toast("Tarefa concluída!", ctx.style.success, 2500);
+            }
             ctx.RequestRedraw(true);
         });
     }

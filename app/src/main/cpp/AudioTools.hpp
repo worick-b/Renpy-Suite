@@ -76,7 +76,7 @@ public:
         FdGuard outGuard{outFd};
 
         auto muxDel = [](AMediaMuxer* p) { if (p) { AMediaMuxer_stop(p); AMediaMuxer_delete(p); } };
-        std::unique_ptr<AMediaMuxer, decltype(muxDel)> muxer(AMediaMuxer_new(outFd, AMEDIAMUXER_OUTPUT_FORMAT_OGG), muxDel);
+        std::unique_ptr<AMediaMuxer, decltype(muxDel)> muxer(AMediaMuxer_new(outFd, static_cast<OutputFormat>(4)), muxDel);
         if (!muxer) return false;
 
         if (AMediaCodec_start(decoder.get()) != AMEDIA_OK || AMediaCodec_start(encoder.get()) != AMEDIA_OK) {

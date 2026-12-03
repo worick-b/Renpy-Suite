@@ -112,9 +112,32 @@ public:
         AMediaCodecBufferInfo info{};
         std::vector<int16_t> resampled;
 
+        auto drainEncoder = [&]() {
+            AMediaCodecBufferInfo encInfo{};
+            while (!encDone) {
+                ssize_t encOut = AMediaCodec_dequeueOutputBuffer(enc, &encInfo, 1000);
+                if (encOut == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
+                    AMediaFormat* outFmt = AMediaCodec_getOutputFormat(enc);
+                    muxTrack = AMediaMuxer_addTrack(mux, outFmt);
+                    AMediaFormat_delete(outFmt);
+                    if (muxTrack >= 0 && AMediaMuxer_start(mux) == AMEDIA_OK) muxStarted = true;
+                } else if (encOut >= 0) {
+                    size_t bitSz = 0;
+                    uint8_t* bitPtr = AMediaCodec_getOutputBuffer(enc, static_cast<size_t>(encOut), &bitSz);
+                    if (muxStarted && encInfo.size > 0 && bitPtr && (encInfo.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                        AMediaMuxer_writeSampleData(mux, static_cast<size_t>(muxTrack), bitPtr + encInfo.offset, &encInfo);
+                    }
+                    if ((encInfo.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0) encDone = true;
+                    AMediaCodec_releaseOutputBuffer(enc, static_cast<size_t>(encOut), false);
+                } else {
+                    break;
+                }
+            }
+        };
+
         while (!encDone && !state.cancelRequested.load()) {
             if (!extDone) {
-                ssize_t inIdx = AMediaCodec_dequeueInputBuffer(dec, 5000);
+                ssize_t inIdx = AMediaCodec_dequeueInputBuffer(dec, 2000);
                 if (inIdx >= 0) {
                     size_t cap = 0;
                     uint8_t* dst = AMediaCodec_getInputBuffer(dec, static_cast<size_t>(inIdx), &cap);
@@ -130,21 +153,23 @@ public:
                 }
             }
             if (!decDone) {
-                ssize_t outIdx = AMediaCodec_dequeueOutputBuffer(dec, &info, 5000);
+                ssize_t outIdx = AMediaCodec_dequeueOutputBuffer(dec, &info, 2000);
                 if (outIdx >= 0) {
                     size_t pcmSz = 0;
                     uint8_t* pcmPtr = AMediaCodec_getOutputBuffer(dec, static_cast<size_t>(outIdx), &pcmSz);
                     bool eos = (info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0;
                     size_t srcFrames = (info.size > 0 && channels > 0) ? (static_cast<size_t>(info.size) / (2 * static_cast<size_t>(channels))) : 0;
-                    const auto* pcm16 = reinterpret_cast<const int16_t*>(pcmPtr + info.offset);
-                    ResamplePcm16To48k(pcm16, srcFrames, srcRate, channels, resampled);
+                    ResamplePcm16To48k(reinterpret_cast<const int16_t*>(pcmPtr + info.offset), srcFrames, srcRate, channels, resampled);
 
                     const auto* rawBytes = reinterpret_cast<const uint8_t*>(resampled.data());
                     size_t totalBytes = resampled.size() * sizeof(int16_t);
                     size_t offset = 0;
-                    while (offset < totalBytes || (eos && totalBytes == 0)) {
-                        ssize_t encIn = AMediaCodec_dequeueInputBuffer(enc, 10000);
-                        if (encIn < 0) { if (state.cancelRequested.load()) break; continue; }
+                    while ((offset < totalBytes || (eos && totalBytes == 0)) && !state.cancelRequested.load()) {
+                        ssize_t encIn = AMediaCodec_dequeueInputBuffer(enc, 2000);
+                        if (encIn < 0) {
+                            drainEncoder();
+                            continue;
+                        }
                         size_t encCap = 0;
                         uint8_t* encDst = AMediaCodec_getInputBuffer(enc, static_cast<size_t>(encIn), &encCap);
                         size_t chunk = std::min(encCap, totalBytes - offset);
@@ -152,27 +177,14 @@ public:
                         offset += chunk;
                         uint32_t flg = (eos && offset >= totalBytes) ? AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM : 0;
                         AMediaCodec_queueInputBuffer(enc, static_cast<size_t>(encIn), 0, chunk, static_cast<uint64_t>(info.presentationTimeUs), flg);
+                        drainEncoder();
                         if (eos && totalBytes == 0) break;
                     }
                     AMediaCodec_releaseOutputBuffer(dec, static_cast<size_t>(outIdx), false);
                     if (eos) decDone = true;
                 }
             }
-            ssize_t encOut = AMediaCodec_dequeueOutputBuffer(enc, &info, 5000);
-            if (encOut == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
-                AMediaFormat* outFmt = AMediaCodec_getOutputFormat(enc);
-                muxTrack = AMediaMuxer_addTrack(mux, outFmt);
-                AMediaFormat_delete(outFmt);
-                if (muxTrack >= 0 && AMediaMuxer_start(mux) == AMEDIA_OK) muxStarted = true;
-            } else if (encOut >= 0) {
-                size_t bitSz = 0;
-                uint8_t* bitPtr = AMediaCodec_getOutputBuffer(enc, static_cast<size_t>(encOut), &bitSz);
-                if (muxStarted && info.size > 0 && bitPtr && (info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) == 0) {
-                    AMediaMuxer_writeSampleData(mux, static_cast<size_t>(muxTrack), bitPtr, &info);
-                }
-                if ((info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0) encDone = true;
-                AMediaCodec_releaseOutputBuffer(enc, static_cast<size_t>(encOut), false);
-            }
+            drainEncoder();
         }
         return muxStarted && !state.cancelRequested.load();
     }

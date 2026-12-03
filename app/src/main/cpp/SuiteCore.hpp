@@ -35,6 +35,7 @@ struct SuiteState {
     fs::path browseTempDir = "/storage/emulated/0/Download";
 
     std::atomic<bool> isBusy{false};
+    std::atomic<bool> cancelRequested{false};
     std::atomic<int> progressCurrent{0};
     std::atomic<int> progressTotal{0};
     std::atomic<uint64_t> taskStartMs{0};

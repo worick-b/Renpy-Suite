@@ -42,6 +42,15 @@ public:
             if (busy) {
                 ctx.Spinner(20);
                 ctx.SameLine().AlignText().TextColored(ctx.style.accent, state.activeTaskName, true);
+                ctx.SameLineRight(105);
+                bool cancelling = state.cancelRequested.load();
+                if (auto d = ctx.Disabled(cancelling)) {
+                    std::string cLbl = cancelling ? "Parando..." : (std::string(ShawarmaIcons::XSquare) + " Cancelar");
+                    if (ctx.Button(cLbl, 105, 32, ctx.style.danger, ctx.style.buttonHover)) {
+                        state.cancelRequested.store(true);
+                        state.AppendLog("[!] Cancelamento solicitado...");
+                    }
+                }
             } else {
                 std::string doneLbl = std::string(ShawarmaIcons::CheckCircle) + "  " + state.activeTaskName;
                 ctx.TextColored(ctx.style.success, doneLbl, true);

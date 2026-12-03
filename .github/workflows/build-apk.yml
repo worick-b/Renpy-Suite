@@ -9,7 +9,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repositório
+      - name: Checkout Worick-B_Renpy-Suite
         uses: actions/checkout@v4
 
       - name: Configurar JDK 17
@@ -18,9 +18,13 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Baixar stb_image_write e libwebp
+      - name: Puxar ShawarmaUI, NanoVG/STB e libwebp
         run: |
-          mkdir -p third_party
+          git clone --depth 1 https://github.com/worick-b/ShawarmaUI shawarma_ui_src
+          mkdir -p include third_party
+          cp shawarma_ui_src/include/ShawarmaUI_Android.h include/
+          cp shawarma_ui_src/include/ShawarmaIcons.h include/
+          cp -r shawarma_ui_src/third_party/nanovg third_party/
           curl -sL https://githubusercontent.com -o third_party/nanovg/stb_image_write.h
           git clone --depth 1 --branch v1.4.0 https://googlesource.com third_party/libwebp
 
@@ -59,7 +63,7 @@ jobs:
           open("app/src/main/AndroidManifest.xml", "w").write(xml)
           '
 
-      - name: Configurar Gradle Wrapper e Compilar APK
+      - name: Compilar APK
         run: |
           gradle wrapper --gradle-version 8.5
           chmod +x gradlew

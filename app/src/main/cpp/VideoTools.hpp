@@ -318,14 +318,39 @@ public:
                     AMediaCodec_releaseOutputBuffer(vEnc.get(), static_cast<size_t>(vOut), false);
                 }
             }
+            auto drainAudioEncoder = [&]() {
+                AMediaCodecBufferInfo aeInfo{};
+                while (!aEncDone) {
+                    ssize_t aeOut = AMediaCodec_dequeueOutputBuffer(aEnc.get(), &aeInfo, 1000);
+                    if (aeOut == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
+                        AMediaFormat* f = AMediaCodec_getOutputFormat(aEnc.get());
+                        aMuxIdx = AMediaMuxer_addTrack(mux.get(), f);
+                        AMediaFormat_delete(f);
+                        tryStartMux();
+                    } else if (aeOut >= 0) {
+                        size_t bSz = 0;
+                        uint8_t* bPtr = AMediaCodec_getOutputBuffer(aEnc.get(), static_cast<size_t>(aeOut), &bSz);
+                        if (muxStarted && aeInfo.size > 0 && bPtr && (aeInfo.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) == 0) {
+                            AMediaMuxer_writeSampleData(mux.get(), static_cast<size_t>(aMuxIdx), bPtr + aeInfo.offset, &aeInfo);
+                        }
+                        if ((aeInfo.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0) aEncDone = true;
+                        AMediaCodec_releaseOutputBuffer(aEnc.get(), static_cast<size_t>(aeOut), false);
+                    } else {
+                        break;
+                    }
+                }
+            };
+
             if (!aExtDone) {
                 ssize_t aIn = AMediaCodec_dequeueInputBuffer(aDec.get(), 2000);
                 if (aIn >= 0) {
                     size_t cap = 0;
                     uint8_t* dst = AMediaCodec_getInputBuffer(aDec.get(), static_cast<size_t>(aIn), &cap);
                     ssize_t r = dst ? AMediaExtractor_readSampleData(aExt.get(), dst, cap) : -1;
-                    if (r < 0) { AMediaCodec_queueInputBuffer(aDec.get(), static_cast<size_t>(aIn), 0, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM); aExtDone = true; }
-                    else {
+                    if (r < 0) {
+                        AMediaCodec_queueInputBuffer(aDec.get(), static_cast<size_t>(aIn), 0, 0, 0, AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM);
+                        aExtDone = true;
+                    } else {
                         int64_t pts = std::max<int64_t>(0, AMediaExtractor_getSampleTime(aExt.get()));
                         AMediaCodec_queueInputBuffer(aDec.get(), static_cast<size_t>(aIn), 0, static_cast<size_t>(r), static_cast<uint64_t>(pts), 0);
                         AMediaExtractor_advance(aExt.get());
@@ -342,9 +367,12 @@ public:
                     AudioTools::ResamplePcm16To48k(reinterpret_cast<const int16_t*>(pPtr + info.offset), sFrames, srcRate, targetCh, resampledPcm);
                     const auto* rawBytes = reinterpret_cast<const uint8_t*>(resampledPcm.data());
                     size_t totB = resampledPcm.size() * sizeof(int16_t), offB = 0;
-                    while (offB < totB || (eos && totB == 0)) {
-                        ssize_t aeIn = AMediaCodec_dequeueInputBuffer(aEnc.get(), 10000);
-                        if (aeIn < 0) { if (state.cancelRequested.load()) break; continue; }
+                    while ((offB < totB || (eos && totB == 0)) && !state.cancelRequested.load()) {
+                        ssize_t aeIn = AMediaCodec_dequeueInputBuffer(aEnc.get(), 2000);
+                        if (aeIn < 0) {
+                            drainAudioEncoder();
+                            continue;
+                        }
                         size_t aeCap = 0;
                         uint8_t* aeDst = AMediaCodec_getInputBuffer(aEnc.get(), static_cast<size_t>(aeIn), &aeCap);
                         size_t cp = std::min(aeCap, totB - offB);
@@ -352,29 +380,14 @@ public:
                         offB += cp;
                         uint32_t flg = (eos && offB >= totB) ? AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM : 0;
                         AMediaCodec_queueInputBuffer(aEnc.get(), static_cast<size_t>(aeIn), 0, cp, static_cast<uint64_t>(info.presentationTimeUs), flg);
+                        drainAudioEncoder();
                         if (eos && totB == 0) break;
                     }
                     AMediaCodec_releaseOutputBuffer(aDec.get(), static_cast<size_t>(aOut), false);
                     if (eos) aDecDone = true;
                 }
             }
-            if (!aEncDone) {
-                ssize_t aeOut = AMediaCodec_dequeueOutputBuffer(aEnc.get(), &info, 2000);
-                if (aeOut == AMEDIACODEC_INFO_OUTPUT_FORMAT_CHANGED) {
-                    AMediaFormat* f = AMediaCodec_getOutputFormat(aEnc.get());
-                    aMuxIdx = AMediaMuxer_addTrack(mux.get(), f);
-                    AMediaFormat_delete(f);
-                    tryStartMux();
-                } else if (aeOut >= 0) {
-                    size_t bSz = 0;
-                    uint8_t* bPtr = AMediaCodec_getOutputBuffer(aEnc.get(), static_cast<size_t>(aeOut), &bSz);
-                    if (muxStarted && info.size > 0 && bPtr && (info.flags & AMEDIACODEC_BUFFER_FLAG_CODEC_CONFIG) == 0) {
-                        AMediaMuxer_writeSampleData(mux.get(), static_cast<size_t>(aMuxIdx), bPtr, &info);
-                    }
-                    if ((info.flags & AMEDIACODEC_BUFFER_FLAG_END_OF_STREAM) != 0) aEncDone = true;
-                    AMediaCodec_releaseOutputBuffer(aEnc.get(), static_cast<size_t>(aeOut), false);
-                }
-            }
+            if (!aEncDone) drainAudioEncoder();
         }
         return muxStarted && !state.cancelRequested.load();
     }

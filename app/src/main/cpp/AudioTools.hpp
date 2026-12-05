@@ -13,6 +13,11 @@
 #include <opusfile.h>
 #include <vorbis/vorbisfile.h>
 
+extern "C" {
+            #include "asf.h"
+            #include "wmadec.h"
+        }
+
 #include <algorithm>
 #include <array>
 #include <cstring>
@@ -139,10 +144,6 @@ public:
     }
 
     static bool DecodeWmaFromRam(const std::vector<uint8_t>& ram, PcmBuffer& out) {
-        extern "C" {
-            #include "asf.h"
-            #include "wmadec.h"
-        }
         asf_waveformatex_t wfx{};
         MemCursor cur{ram.data(), ram.size(), 0};
         if (asf_read_header_mem(cur.data, cur.size, &wfx, &cur.pos) < 0) return false;

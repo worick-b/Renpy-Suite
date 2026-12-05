@@ -336,8 +336,9 @@ public:
         auto res = CalcTargetResolution(probe.width, probe.height);
         const MP4D_track_t* tr = mp4.track + static_cast<size_t>(vTrack);
         for (unsigned s = 0; s < tr->sample_count; ++s) {
-            unsigned fBytes = 0, ts = 0, dur = 0;
-            MP4D_file_offset_t off = MP4D_frame_offset(&mp4, static_cast<unsigned>(vTrack), s, &fBytes, &ts, &dur);
+            unsigned fBytes = 0, dts = 0, ts = 0, dur = 0;
+            int isSync = 0;
+            MP4D_file_offset_t off = MP4D_frame_offset(&mp4, static_cast<unsigned>(vTrack), s, &fBytes, &dts, &ts, &dur, &isSync);
             if (fBytes == 0 || static_cast<size_t>(off) + fBytes > ram.size()) continue;
             std::array<uint8_t*, 3> yuvPtrs{nullptr, nullptr, nullptr};
             SBufferInfo bufInfo{};

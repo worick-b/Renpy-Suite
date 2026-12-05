@@ -46,15 +46,15 @@ target_include_directories(libwebm PUBLIC "${TP_DIR}/libwebm")
 add_library(native_app_glue STATIC "${NATIVE_APP_GLUE_DIR}/android_native_app_glue.c")
 target_include_directories(native_app_glue PUBLIC "${NATIVE_APP_GLUE_DIR}")
 
-add_library(shawarma_suite SHARED main.cpp "${TP_DIR}/nanovg/nanovg.c")
-target_include_directories(shawarma_suite PRIVATE
+add_library(renpy_suite SHARED main.cpp "${TP_DIR}/nanovg/nanovg.c")
+target_include_directories(renpy_suite PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}" "${ROOT_DIR}/include" "${TP_DIR}/nanovg" "${TP_DIR}/libwebp/src"
     "${TP_DIR}/dr_libs" "${TP_DIR}/minimp4" "${TP_DIR}/libvpx" "${TP_DIR}/openh264/codec/api"
 )
-target_compile_definitions(shawarma_suite PRIVATE NANOVG_GLES3_IMPLEMENTATION)
+target_compile_definitions(renpy_suite PRIVATE NANOVG_GLES3_IMPLEMENTATION)
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate")
 
-target_link_libraries(shawarma_suite
+target_link_libraries(renpy_suite
     native_app_glue android log EGL GLESv3 z webp ogg vorbis vorbisfile opus opusfile theoradec rockbox_wma libwebm
     "${TP_DIR}/libvpx/build_${ANDROID_ABI}/libvpx.a"
     "${TP_DIR}/openh264/build_${ANDROID_ABI}/libopenh264.a"

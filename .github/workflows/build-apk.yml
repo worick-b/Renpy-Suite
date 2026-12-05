@@ -37,7 +37,7 @@ jobs:
           git clone --depth 1 https://github.com/lieff/minimp4 third_party/minimp4
           git clone --depth 1 --filter=blob:none --sparse https://github.com/Rockbox/rockbox third_party/rockbox_wma
           cd third_party/rockbox_wma
-          git sparse-checkout set --no-cone /lib/rbcodec/codecs/libwma/* /lib/rbcodec/codecs/libasf/* /lib/rbcodec/codecs/*.h
+          git sparse-checkout set --no-cone /lib/rbcodec/codecs/libwma/* /lib/rbcodec/codecs/libasf/* /lib/rbcodec/codecs/*.h /lib/rbcodec/*.h /lib/rbcodec/codecs/lib/*
           cd ../..
 
       - name: Compilar libvpx e openh264 (arm64-v8a / armeabi-v7a)

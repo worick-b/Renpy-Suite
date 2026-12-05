@@ -42,7 +42,7 @@ file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rb_shim/config.h" "#pragma once\n#define
 file(GLOB WMA_SRCS "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libwma/*.c" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libasf/*.c")
 list(FILTER WMA_SRCS EXCLUDE REGEX ".*wma\\.c$")
 add_library(rockbox_wma STATIC ${WMA_SRCS})
-target_include_directories(rockbox_wma PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/rb_shim" "${TP_DIR}/rockbox_wma/lib/rbcodec" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libwma" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libasf")
+target_include_directories(rockbox_wma PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/rb_shim" "${TP_DIR}/rockbox_wma/lib/rbcodec" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/lib" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libwma" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libasf")
 
 add_library(libwebm STATIC "${TP_DIR}/libwebm/mkvmuxer/mkvmuxer.cc" "${TP_DIR}/libwebm/mkvmuxer/mkvmuxerutil.cc" "${TP_DIR}/libwebm/mkvmuxer/mkvwriter.cc" "${TP_DIR}/libwebm/mkvparser/mkvparser.cc" "${TP_DIR}/libwebm/mkvparser/mkvreader.cc")
 target_include_directories(libwebm PUBLIC "${TP_DIR}/libwebm")

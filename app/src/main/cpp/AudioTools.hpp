@@ -13,10 +13,7 @@
 #include <opusfile.h>
 #include <vorbis/vorbisfile.h>
 
-extern "C" {
-            #include "asf.h"
-            #include "wmadec.h"
-        }
+extern "C" int wma_decode_mem_to_pcm16(const uint8_t* data, size_t size, int16_t** out_pcm, size_t* out_samples, int* out_rate, int* out_ch);
 
 #include <algorithm>
 #include <array>
@@ -144,24 +141,18 @@ public:
     }
 
     static bool DecodeWmaFromRam(const std::vector<uint8_t>& ram, PcmBuffer& out) {
-        asf_waveformatex_t wfx{};
-        MemCursor cur{ram.data(), ram.size(), 0};
-        if (asf_read_header_mem(cur.data, cur.size, &wfx, &cur.pos) < 0) return false;
-        WMADecodeContext ctx{};
-        if (wma_decode_init(&ctx, &wfx) < 0) return false;
-        out.sampleRate = static_cast<int32_t>(wfx.rate);
-        out.channels = std::clamp<int32_t>(wfx.channels, 1, 2);
-
-        std::vector<int16_t> frameOut(8192, 0);
-        while (cur.pos + wfx.blockalign <= cur.size) {
-            int got = 0;
-            int used = wma_decode_superframe_init(&ctx, cur.data + cur.pos, wfx.blockalign);
-            if (used > 0 && wma_decode_superframe_frame(&ctx, frameOut.data(), &got, cur.data + cur.pos, wfx.blockalign) >= 0 && got > 0) {
-                out.samples.insert(out.samples.end(), frameOut.begin(), frameOut.begin() + static_cast<std::ptrdiff_t>(got * out.channels));
-            }
-            cur.pos += wfx.blockalign;
-        }
-        return !out.samples.empty();
+    int16_t* raw = nullptr;
+    size_t total = 0;
+    int rate = 0, ch = 0;
+    if (wma_decode_mem_to_pcm16(ram.data(), ram.size(), &raw, &total, &rate, &ch) != 0 || !raw || total == 0) {
+        if (raw) std::free(raw);
+        return false;
+    }
+    out.sampleRate = rate;
+    out.channels = ch;
+    out.samples.assign(raw, raw + total);
+    std::free(raw);
+    return true;
     }
 
     static void NormalizeTo48kStereoOrMono(const PcmBuffer& in, PcmBuffer& out) {

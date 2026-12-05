@@ -74,7 +74,7 @@ jobs:
                       android:exported="true"
                       android:windowSoftInputMode="adjustResize"
                       android:configChanges="orientation|screenSize|keyboardHidden">
-                      <meta-data android:name="android.app.lib_name" android:value="shawarma_suite" />
+                      <meta-data android:name="android.app.lib_name" android:value="renpy_suite" />
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />

@@ -5,6 +5,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 set(ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../..")
+set(TP_DIR "${ROOT_DIR}/third_party")
 set(NATIVE_APP_GLUE_DIR "${ANDROID_NDK}/sources/android/native_app_glue")
 
 set(WEBP_BUILD_ANIM_UTILS OFF CACHE BOOL "" FORCE)
@@ -16,35 +17,45 @@ set(WEBP_BUILD_VWEBP OFF CACHE BOOL "" FORCE)
 set(WEBP_BUILD_WEBPINFO OFF CACHE BOOL "" FORCE)
 set(WEBP_BUILD_WEBPMUX OFF CACHE BOOL "" FORCE)
 set(WEBP_BUILD_EXTRAS OFF CACHE BOOL "" FORCE)
+add_subdirectory("${TP_DIR}/libwebp" "${CMAKE_CURRENT_BINARY_DIR}/libwebp")
 
-add_subdirectory("${ROOT_DIR}/third_party/libwebp" "${CMAKE_CURRENT_BINARY_DIR}/libwebp")
+set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(OPUS_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
+set(OPUS_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+add_subdirectory("${TP_DIR}/libogg" "${CMAKE_CURRENT_BINARY_DIR}/libogg")
+add_subdirectory("${TP_DIR}/libvorbis" "${CMAKE_CURRENT_BINARY_DIR}/libvorbis")
+add_subdirectory("${TP_DIR}/libopus" "${CMAKE_CURRENT_BINARY_DIR}/libopus")
+
+file(GLOB OPUSFILE_SRCS "${TP_DIR}/opusfile/src/*.c")
+list(FILTER OPUSFILE_SRCS EXCLUDE REGEX ".*wincert.*|.*http.*")
+add_library(opusfile STATIC ${OPUSFILE_SRCS})
+target_include_directories(opusfile PUBLIC "${TP_DIR}/opusfile/include" "${TP_DIR}/libogg/include" "${TP_DIR}/libopus/include")
+
+file(GLOB THEORA_SRCS "${TP_DIR}/libtheora/lib/*.c")
+list(FILTER THEORA_SRCS EXCLUDE REGEX ".*enc.*|.*x86.*|.*arm.*|.*c64x.*")
+add_library(theoradec STATIC ${THEORA_SRCS})
+target_include_directories(theoradec PUBLIC "${TP_DIR}/libtheora/include" "${TP_DIR}/libtheora/lib" "${TP_DIR}/libogg/include")
+
+file(GLOB WMA_SRCS "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libwma/*.c" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libasf/*.c")
+add_library(rockbox_wma STATIC ${WMA_SRCS})
+target_include_directories(rockbox_wma PUBLIC "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libwma" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libasf")
+
+add_library(libwebm STATIC "${TP_DIR}/libwebm/mkvmuxer/mkvmuxer.cc" "${TP_DIR}/libwebm/mkvmuxer/mkvmuxerutil.cc" "${TP_DIR}/libwebm/mkvmuxer/mkvwriter.cc" "${TP_DIR}/libwebm/mkvparser/mkvparser.cc" "${TP_DIR}/libwebm/mkvparser/mkvreader.cc")
+target_include_directories(libwebm PUBLIC "${TP_DIR}/libwebm")
 
 add_library(native_app_glue STATIC "${NATIVE_APP_GLUE_DIR}/android_native_app_glue.c")
 target_include_directories(native_app_glue PUBLIC "${NATIVE_APP_GLUE_DIR}")
 
-add_library(shawarma_suite SHARED
-    main.cpp
-    "${ROOT_DIR}/third_party/nanovg/nanovg.c"
-)
-
+add_library(shawarma_suite SHARED main.cpp "${TP_DIR}/nanovg/nanovg.c")
 target_include_directories(shawarma_suite PRIVATE
-    "${CMAKE_CURRENT_SOURCE_DIR}"
-    "${ROOT_DIR}/include"
-    "${ROOT_DIR}/third_party/nanovg"
-    "${ROOT_DIR}/third_party/libwebp/src"
+    "${CMAKE_CURRENT_SOURCE_DIR}" "${ROOT_DIR}/include" "${TP_DIR}/nanovg" "${TP_DIR}/libwebp/src"
+    "${TP_DIR}/dr_libs" "${TP_DIR}/minimp4" "${TP_DIR}/libvpx" "${TP_DIR}/openh264/codec/api"
 )
-
 target_compile_definitions(shawarma_suite PRIVATE NANOVG_GLES3_IMPLEMENTATION)
-
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate")
 
 target_link_libraries(shawarma_suite
-    native_app_glue
-    android
-    log
-    EGL
-    GLESv3
-    z
-    mediandk
-    webp
+    native_app_glue android log EGL GLESv3 z webp ogg vorbis vorbisfile opus opusfile theoradec rockbox_wma libwebm
+    "${TP_DIR}/libvpx/build_${ANDROID_ABI}/libvpx.a"
+    "${TP_DIR}/openh264/build_${ANDROID_ABI}/libopenh264.a"
 )

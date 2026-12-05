@@ -51,7 +51,8 @@ jobs:
             CC=${HOST}24-clang CXX=${HOST}24-clang++ AR=llvm-ar RANLIB=llvm-ranlib STRIP=llvm-strip ../configure --target=$VPX_TGT --disable-examples --disable-tools --disable-docs --disable-unit-tests --enable-vp8 --enable-vp9 --enable-realtime-only
             make -j4 && cd ../../..
             mkdir -p third_party/openh264/build_$ABI
-            make -C third_party/openh264 OS=android NDKROOT="$NDK_DIR" TARGET=android-24 ARCH=$OH_ARCH clean libraries -j4
+            make -C third_party/openh264 OS=android NDKROOT="$NDK_DIR" TARGET=android-24 ARCH=$OH_ARCH clean
+            make -C third_party/openh264 OS=android NDKROOT="$NDK_DIR" TARGET=android-24 ARCH=$OH_ARCH libopenh264.a -j4
             cp third_party/openh264/libopenh264.a third_party/openh264/build_$ABI/
           done
 

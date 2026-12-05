@@ -9,8 +9,8 @@
 #include "dr_wav.h"
 
 #include <ogg/ogg.h>
-#include <opus/opus.h>
-#include <opus/opusfile.h>
+#include <opus.h>
+#include <opusfile.h>
 #include <vorbis/vorbisfile.h>
 
 #include <algorithm>

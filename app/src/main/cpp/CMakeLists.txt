@@ -23,6 +23,8 @@ set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(OPUS_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
 set(OPUS_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 add_subdirectory("${TP_DIR}/libogg" "${CMAKE_CURRENT_BINARY_DIR}/libogg")
+set(OGG_INCLUDE_DIR "${TP_DIR}/libogg/include" "${CMAKE_CURRENT_BINARY_DIR}/libogg/include" CACHE PATH "" FORCE)
+set(OGG_LIBRARY ogg CACHE STRING "" FORCE)
 add_subdirectory("${TP_DIR}/libvorbis" "${CMAKE_CURRENT_BINARY_DIR}/libvorbis")
 add_subdirectory("${TP_DIR}/libopus" "${CMAKE_CURRENT_BINARY_DIR}/libopus")
 

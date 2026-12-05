@@ -80,7 +80,7 @@ static bool InitDisplay(EngineContext& eng) {
     AConfiguration_delete(cfg);
 
     eng.vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
-    eng.ui.ApplyTheme(ShawarmaUI::Theme::TealGold);
+    eng.ui.ApplyTheme(ShawarmaUI::Theme::CrimsonGold);
     eng.ui.SetSafeAreaInsets(static_cast<int>(28.0f * density), static_cast<int>(16.0f * density));
     eng.ui.InitGLES3(eng.vg, density);
     eng.suite.Init(eng.ui);

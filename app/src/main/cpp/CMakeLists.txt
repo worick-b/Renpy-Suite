@@ -41,6 +41,7 @@ target_include_directories(theoradec PUBLIC "${TP_DIR}/libtheora/include" "${TP_
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rb_shim/config.h" "#pragma once\n#define ROCKBOX_LITTLE_ENDIAN 1\n#define ICODE_ATTR\n#define ICONST_ATTR\n#define IBSS_ATTR\n")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rb_shim/rbcodecconfig.h" "#pragma once\n#include \"config.h\"\n")
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rb_shim/rbcodecplatform.h" "#pragma once\n#include <stdint.h>\n#include <stdbool.h>\n#include <stddef.h>\n#include <string.h>\n#include <stdlib.h>\n#include <endian.h>\n#ifndef LIKELY\n#define LIKELY(x) __builtin_expect(!!(x), 1)\n#define UNLIKELY(x) __builtin_expect(!!(x), 0)\n#endif\n#ifndef letoh16\n#define letoh16(x) (x)\n#define letoh32(x) (x)\n#define htole16(x) (x)\n#define htole32(x) (x)\n#endif\n")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rb_shim/metadata.h" "#pragma once\n#include <stdint.h>\nstruct mp3entry { char id3v2buf[4]; };\n")
 file(GLOB WMA_SRCS "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libwma/*.c" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libasf/*.c")
 list(FILTER WMA_SRCS EXCLUDE REGEX ".*wma\\.c$")
 add_library(rockbox_wma STATIC ${WMA_SRCS})

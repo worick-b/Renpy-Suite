@@ -10,20 +10,35 @@ jobs:
       - name: Checkout Worick-B_Renpy-Suite
         uses: actions/checkout@v4
 
-      - name: Configurar JDK 17
+      - name: Configurar JDK 17 e ferramentas nativas
         uses: actions/setup-java@v4
         with:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Puxar ShawarmaUI, NanoVG/STB e libwebp
+      - name: Puxar dependências C/C++ (UI, WebP, Áudio e Vídeo)
         run: |
+          sudo apt-get update && sudo apt-get install -y yasm nasm autoconf automake libtool pkg-config
           git clone --depth 1 https://github.com/worick-b/ShawarmaUI shawarma_ui_src
           mkdir -p include third_party
           cp shawarma_ui_src/include/ShawarmaUI_Android.h include/
           cp shawarma_ui_src/include/ShawarmaIcons.h include/
           cp -r shawarma_ui_src/third_party/nanovg third_party/
           git clone --depth 1 --branch v1.4.0 https://github.com/webmproject/libwebp third_party/libwebp
+          git clone --depth 1 https://github.com/mackron/dr_libs third_party/dr_libs
+          git clone --depth 1 --branch v1.3.5 https://github.com/xiph/ogg third_party/libogg
+          git clone --depth 1 --branch v1.3.7 https://github.com/xiph/vorbis third_party/libvorbis
+          git clone --depth 1 --branch v1.5.2 https://gitlab.xiph.org/xiph/opus.git third_party/libopus
+          git clone --depth 1 --branch v0.12 https://github.com/xiph/opusfile third_party/opusfile
+          git clone --depth 1 --branch v1.1.1 https://github.com/xiph/theora third_party/libtheora
+          git clone --depth 1 --branch v1.14.1 https://github.com/webmproject/libvpx/ third_party/libvpx
+          git clone --depth 1 https://github.com/webmproject/libwebm/ third_party/libwebm
+          git clone --depth 1 --branch v2.4.1 https://github.com/cisco/openh264 third_party/openh264
+          git clone --depth 1 https://github.com/lieff/minimp4 third_party/minimp4
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/Rockbox/rockbox third_party/rockbox_wma
+          cd third_party/rockbox_wma
+          git sparse-checkout set lib/rbcodec/codecs/libwma lib/rbcodec/codecs/libasf
+          cd ../..
 
       - name: Garantir AndroidManifest.xml válido
         run: |

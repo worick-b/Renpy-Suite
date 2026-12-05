@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(ShawarmaSuite LANGUAGES C CXX)
+project(RenpySuite LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -31,12 +31,12 @@ add_subdirectory("${TP_DIR}/libopus" "${CMAKE_CURRENT_BINARY_DIR}/libopus")
 file(GLOB OPUSFILE_SRCS "${TP_DIR}/opusfile/src/*.c")
 list(FILTER OPUSFILE_SRCS EXCLUDE REGEX ".*wincert.*|.*http.*")
 add_library(opusfile STATIC ${OPUSFILE_SRCS})
-target_include_directories(opusfile PUBLIC "${TP_DIR}/opusfile/include" "${TP_DIR}/libogg/include" "${TP_DIR}/libopus/include")
+target_include_directories(opusfile PUBLIC "${TP_DIR}/opusfile/include" "${TP_DIR}/libogg/include" "${CMAKE_CURRENT_BINARY_DIR}/libogg/include" "${TP_DIR}/libopus/include")
 
 file(GLOB THEORA_SRCS "${TP_DIR}/libtheora/lib/*.c")
 list(FILTER THEORA_SRCS EXCLUDE REGEX ".*enc.*|.*x86.*|.*arm.*|.*c64x.*")
 add_library(theoradec STATIC ${THEORA_SRCS})
-target_include_directories(theoradec PUBLIC "${TP_DIR}/libtheora/include" "${TP_DIR}/libtheora/lib" "${TP_DIR}/libogg/include")
+target_include_directories(theoradec PUBLIC "${TP_DIR}/libtheora/include" "${TP_DIR}/libtheora/lib" "${TP_DIR}/libogg/include" "${CMAKE_CURRENT_BINARY_DIR}/libogg/include")
 
 file(GLOB WMA_SRCS "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libwma/*.c" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libasf/*.c")
 add_library(rockbox_wma STATIC ${WMA_SRCS})
@@ -52,6 +52,7 @@ add_library(renpy_suite SHARED main.cpp "${TP_DIR}/nanovg/nanovg.c")
 target_include_directories(renpy_suite PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}" "${ROOT_DIR}/include" "${TP_DIR}/nanovg" "${TP_DIR}/libwebp/src"
     "${TP_DIR}/dr_libs" "${TP_DIR}/minimp4" "${TP_DIR}/libvpx" "${TP_DIR}/openh264/codec/api"
+    "${TP_DIR}/libogg/include" "${CMAKE_CURRENT_BINARY_DIR}/libogg/include" "${TP_DIR}/libvorbis/include" "${TP_DIR}/libopus/include"
 )
 target_compile_definitions(renpy_suite PRIVATE NANOVG_GLES3_IMPLEMENTATION)
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate")

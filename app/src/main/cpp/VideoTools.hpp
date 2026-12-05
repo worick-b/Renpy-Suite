@@ -193,8 +193,8 @@ public:
                                 if (stepUs == 0 || ptsUs >= nextPtsUs) {
                                     if (stepUs > 0) nextPtsUs = ptsUs + stepUs;
                                     YuvFrame yf{res.first, res.second, ptsUs, {}};
-                                    ScalePlanesToI420(img->planes.at(0), img->planes.at(1), img->planes.at(2), probe.width, probe.height,
-                                                      img->stride.at(0), img->stride.at(1), yf.i420, res.first, res.second);
+                                    ScalePlanesToI420(*(img->planes + 0), *(img->planes + 1), *(img->planes + 2), probe.width, probe.height,
+                                    *(img->stride + 0), *(img->stride + 1), yf.i420, res.first, res.second);
                                     outFrames.push_back(std::move(yf));
                                 }
                             }
@@ -207,14 +207,6 @@ public:
         }
         vpx_codec_destroy(&vDec);
         return !outFrames.empty();
-    }
-
-    static const uint8_t* GetVpxPlane(const vpx_image_t* img, size_t idx) noexcept {
-        return *(img->planes + idx);
-    }
-
-    static int GetVpxStride(const vpx_image_t* img, size_t idx) noexcept {
-        return *(img->stride + idx);
     }
 
     static bool DecodeOgvFromRam(const std::vector<uint8_t>& ram, VideoProbeInfo& probe,
@@ -451,6 +443,7 @@ public:
         uint64_t vTid = mux.AddVideoTrack(w, h, 1);
         auto* vTrack = static_cast<mkvmuxer::VideoTrack*>(mux.GetTrackByNumber(vTid));
         if (vTrack) { vTrack->set_codec_id(mkvmuxer::Tracks::kVp9CodecId); vTrack->set_frame_rate(std::min(30.0f, fps)); }
+		MuxOpusAudioTrack(mux, audio);
 
         vpx_image_t raw{};
         vpx_img_wrap(&raw, VPX_IMG_FMT_I420, static_cast<unsigned int>(w), static_cast<unsigned int>(h), 1, const_cast<uint8_t*>(frames.front().i420.data()));
@@ -515,7 +508,10 @@ public:
             VideoProbeInfo probe{};
             std::vector<YuvFrame> frames;
             PcmBuffer audio;
-            bool okDec = (ext == ".ogv") ? DecodeOgvFromRam(inRam, probe, frames, audio, false) : DecodeMkvWebmFromRam(inRam, probe, frames, audio, false);
+            bool okDec = false;
+            if (ext == ".ogv") okDec = DecodeOgvFromRam(inRam, probe, frames, audio, false);
+            else if (ext == ".mp4" || ext == ".avi") okDec = DecodeMp4OrAviFromRam(inRam, probe, frames);
+            else okDec = DecodeMkvWebmFromRam(inRam, probe, frames, audio, false);
             if (ext == ".webm" && probe.valid && probe.fps <= 30.1f && probe.bitrateKbps > 0 && probe.bitrateKbps <= 1000) {
                 AppendHistory(histPath, src); state.progressCurrent.fetch_add(1); continue;
             }

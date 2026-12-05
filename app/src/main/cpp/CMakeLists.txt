@@ -39,6 +39,7 @@ add_library(theoradec STATIC ${THEORA_SRCS})
 target_include_directories(theoradec PUBLIC "${TP_DIR}/libtheora/include" "${TP_DIR}/libtheora/lib" "${TP_DIR}/libogg/include" "${CMAKE_CURRENT_BINARY_DIR}/libogg/include")
 
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rb_shim/config.h" "#pragma once\n#define ROCKBOX_LITTLE_ENDIAN 1\n#define ICODE_ATTR\n#define ICONST_ATTR\n#define IBSS_ATTR\n")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/rb_shim/rbcodecconfig.h" "#pragma once\n#include \"config.h\"\n")
 file(GLOB WMA_SRCS "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libwma/*.c" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libasf/*.c")
 list(FILTER WMA_SRCS EXCLUDE REGEX ".*wma\\.c$")
 add_library(rockbox_wma STATIC ${WMA_SRCS})

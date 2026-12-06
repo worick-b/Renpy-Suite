@@ -13,6 +13,7 @@
 #include <wels/codec_api.h>
 #include <mkvparser/mkvparser.h>
 #include <mkvparser/mkvreader.h>
+#include <mkvmuxer/mkvmuxer.h>
 #include <media/NdkMediaCodec.h>
 #include <media/NdkMediaFormat.h>
 

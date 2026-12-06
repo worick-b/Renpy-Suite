@@ -502,6 +502,7 @@ public:
         vpx_img_wrap(&raw, VPX_IMG_FMT_I420, static_cast<unsigned int>(w), static_cast<unsigned int>(h), 1, const_cast<uint8_t*>(frames.front().i420.data()));
         size_t ySz = static_cast<size_t>(w) * static_cast<size_t>(h);
         for (size_t i = 0; i < frames.size(); ++i) {
+            if (state.cancelRequested.load()) break;
             const auto& f = frames.at(i);
             *(raw.planes + 0) = const_cast<uint8_t*>(f.i420.data());
             *(raw.planes + 1) = const_cast<uint8_t*>(f.i420.data() + ySz);
@@ -543,6 +544,7 @@ public:
         int total = static_cast<int>(videos.size());
         state.progressTotal.store(total); state.progressCurrent.store(0);
         if (total == 0) { state.AppendLog("[-] Nenhum vídeo novo encontrado."); return; }
+        state.AppendLog("[+] Total Vídeos: " + std::to_string(total) + ". Iniciando...");
 
         int okCount = 0;
         for (const auto& src : videos) {
@@ -559,6 +561,7 @@ public:
                 AppendHistory(histPath, src); state.AppendLog("[=] Já otimizado: " + src.filename().string()); state.progressCurrent.fetch_add(1); continue;
             }
             if (!okDec || frames.empty()) { state.AppendLog("[-] Falha decode (" + ext + "): " + src.filename().string()); state.progressCurrent.fetch_add(1); continue; }
+            state.AppendLog("[>] Codificando VP9 (" + std::to_string(frames.front().width) + "x" + std::to_string(frames.front().height) + ", " + std::to_string(frames.size()) + "f): " + src.filename().string());
             if (EncodeWebmToRam(frames, audio, probe.fps, outRam) && !outRam.empty()) {
                 fs::path dst = src; dst.replace_extension(".webm");
                 fs::remove(src, ec);

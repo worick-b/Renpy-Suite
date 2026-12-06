@@ -75,7 +75,7 @@ target_compile_definitions(renpy_suite PRIVATE NANOVG_GLES3_IMPLEMENTATION)
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate")
 
 target_link_libraries(renpy_suite
-    native_app_glue android log EGL GLESv3 z webp ogg vorbis vorbisfile opus opusfile theoradec rockbox_wma libwebm
+    native_app_glue android log mediandk EGL GLESv3 z webp ogg vorbis vorbisfile opus opusfile theoradec rockbox_wma libwebm
     "${TP_DIR}/libvpx/build_${ANDROID_ABI}/libvpx.a"
     "${TP_DIR}/openh264/build_${ANDROID_ABI}/libopenh264.a"
 )

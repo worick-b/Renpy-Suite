@@ -49,6 +49,7 @@ add_library(rockbox_wma STATIC
     "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libwma/wmafixed.c"
     "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/lib/ffmpeg_bitstream.c"
     "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/lib/fft-ffmpeg.c"
+    "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/lib/mdct.c"
     "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/lib/mdct_lookup.c"
     "${CMAKE_CURRENT_BINARY_DIR}/rb_shim/rb_wma_bridge.c"
 )

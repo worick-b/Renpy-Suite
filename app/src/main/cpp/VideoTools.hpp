@@ -12,6 +12,7 @@
 #include <vorbis/codec.h>
 #include <wels/codec_api.h>
 #include <mkvparser/mkvparser.h>
+#include <mkvparser/mkvreader.h>
 #include <mkvmuxer/mkvmuxer.h>
 
 #define MINIMP4_IMPLEMENTATION

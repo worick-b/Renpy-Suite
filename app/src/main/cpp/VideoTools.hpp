@@ -474,7 +474,7 @@ public:
         void ElementStartNotify(mkvmuxer::uint64, mkvmuxer::int64) override {}
     };
 
-    static bool EncodeWebmToRam(const std::vector<YuvFrame>& frames, const PcmBuffer& audio, float fps, std::vector<uint8_t>& outWebm) {
+    static bool EncodeWebmToRam(SuiteState& state, const std::vector<YuvFrame>& frames, const PcmBuffer& audio, float fps, std::vector<uint8_t>& outWebm) {
         if (frames.empty()) return false;
         int32_t w = frames.front().width, h = frames.front().height;
         vpx_codec_enc_cfg_t cfg{};
@@ -526,7 +526,7 @@ public:
         }
         mux.Finalize();
         vpx_codec_destroy(&enc);
-        return !outWebm.empty();
+        return !state.cancelRequested.load() && !outWebm.empty();
     }
 
     static void RunConvertVideos(SuiteState& state) {
@@ -562,7 +562,7 @@ public:
             }
             if (!okDec || frames.empty()) { state.AppendLog("[-] Falha decode (" + ext + "): " + src.filename().string()); state.progressCurrent.fetch_add(1); continue; }
             state.AppendLog("[>] Codificando VP9 (" + std::to_string(frames.front().width) + "x" + std::to_string(frames.front().height) + ", " + std::to_string(frames.size()) + "f): " + src.filename().string());
-            if (EncodeWebmToRam(frames, audio, probe.fps, outRam) && !outRam.empty()) {
+            if (EncodeWebmToRam(state, frames, audio, probe.fps, outRam) && !outRam.empty()) {
                 fs::path dst = src; dst.replace_extension(".webm");
                 fs::remove(src, ec);
                 std::ofstream out(dst, std::ios::binary | std::ios::trunc);

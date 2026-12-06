@@ -83,14 +83,11 @@ public:
         uint8_t* dstY = outI420.data();
         uint8_t* dstU = dstY + ySz;
         uint8_t* dstV = dstU + uvSz;
-
         for (int32_t y = 0; y < dstH; ++y) {
             int32_t sy = static_cast<int32_t>((static_cast<int64_t>(y) * srcH) / dstH);
             const uint8_t* sRow = yPtr + static_cast<size_t>(sy) * static_cast<size_t>(strideY);
             uint8_t* dRow = dstY + static_cast<size_t>(y) * static_cast<size_t>(dstW);
-            for (int32_t x = 0; x < dstW; ++x) {
-                *(dRow + x) = *(sRow + static_cast<size_t>((static_cast<int64_t>(x) * srcW) / dstW));
-            }
+            for (int32_t x = 0; x < dstW; ++x) *(dRow + x) = *(sRow + static_cast<size_t>((static_cast<int64_t>(x) * srcW) / dstW));
         }
         int32_t dstCW = dstW / 2, dstCH = dstH / 2, srcCW = srcW / 2, srcCH = srcH / 2;
         for (int32_t y = 0; y < dstCH; ++y) {
@@ -124,13 +121,30 @@ public:
         }
     };
 
+    static void DecodeMkvAudioPackets(const std::string& aCodec, const std::vector<std::vector<uint8_t>>& aPkts, PcmBuffer& outAudio) {
+        if (aPkts.empty() || outAudio.channels <= 0 || outAudio.sampleRate <= 0) return;
+        int ch = std::clamp(outAudio.channels, 1, 2);
+        outAudio.channels = ch;
+        if (aCodec == "A_OPUS") {
+            int err = 0;
+            auto del = [](OpusDecoder* d) { if (d) opus_decoder_destroy(d); };
+            std::unique_ptr<OpusDecoder, decltype(del)> dec(opus_decoder_create(48000, ch, &err), del);
+            if (!dec || err != OPUS_OK) return;
+            outAudio.sampleRate = 48000;
+            std::vector<int16_t> pcm(5760 * static_cast<size_t>(ch), 0);
+            for (const auto& pkt : aPkts) {
+                int got = opus_decode(dec.get(), pkt.data(), static_cast<opus_int32>(pkt.size()), pcm.data(), 5760, 0);
+                if (got > 0) outAudio.samples.insert(outAudio.samples.end(), pcm.begin(), pcm.begin() + static_cast<std::ptrdiff_t>(got * ch));
+            }
+        }
+    }
+
     static bool DecodeMkvWebmFromRam(const std::vector<uint8_t>& ram, VideoProbeInfo& probe,
-                                     std::vector<YuvFrame>& outFrames, PcmBuffer& outAudio, bool probeOnly) {
+                                     std::vector<YuvFrame>& outFrames, PcmBuffer& outAudio) {
         RamMkvReader reader(ram);
         long long pos = 0;
         mkvparser::EBMLHeader ebml;
         if (ebml.Parse(&reader, pos) < 0) return false;
-
         mkvparser::Segment* rawSeg = nullptr;
         if (mkvparser::Segment::CreateInstance(&reader, pos, rawSeg) != 0 || !rawSeg) return false;
         std::unique_ptr<mkvparser::Segment> seg(rawSeg);
@@ -151,8 +165,7 @@ public:
                 vCodec = tr->GetCodecId() ? tr->GetCodecId() : "";
                 probe.width = static_cast<int32_t>(vt->GetWidth());
                 probe.height = static_cast<int32_t>(vt->GetHeight());
-                double rate = vt->GetFrameRate();
-                if (rate > 0.1) probe.fps = static_cast<float>(rate);
+                if (vt->GetFrameRate() > 0.1) probe.fps = static_cast<float>(vt->GetFrameRate());
             } else if (tr->GetType() == mkvparser::Track::kAudio && aTrackNum < 0) {
                 const auto* at = static_cast<const mkvparser::AudioTrack*>(tr);
                 aTrackNum = tr->GetNumber();
@@ -164,7 +177,7 @@ public:
         long long durNs = segInfo->GetDuration();
         if (durNs > 0) probe.bitrateKbps = static_cast<int32_t>((ram.size() * 8ULL * 1000000ULL) / static_cast<uint64_t>(durNs));
         probe.valid = (vTrackNum >= 0 && probe.width > 0 && probe.height > 0);
-        if (probeOnly || !probe.valid) return probe.valid;
+        if (!probe.valid) return false;
 
         const vpx_codec_iface_t* iface = (vCodec == "V_VP8") ? vpx_codec_vp8_dx() : vpx_codec_vp9_dx();
         vpx_codec_ctx_t vDec{};
@@ -174,6 +187,7 @@ public:
         const int64_t stepUs = (probe.fps > 30.1f) ? 33333LL : 0LL;
         int64_t nextPtsUs = 0;
         std::vector<uint8_t> pktBuf;
+        std::vector<std::vector<uint8_t>> aPkts;
 
         const mkvparser::Cluster* cl = seg->GetFirst();
         while (cl && !cl->EOS()) {
@@ -194,11 +208,17 @@ public:
                                     if (stepUs > 0) nextPtsUs = ptsUs + stepUs;
                                     YuvFrame yf{res.first, res.second, ptsUs, {}};
                                     ScalePlanesToI420(*(img->planes + 0), *(img->planes + 1), *(img->planes + 2), probe.width, probe.height,
-                                    *(img->stride + 0), *(img->stride + 1), yf.i420, res.first, res.second);
+                                                      *(img->stride + 0), *(img->stride + 1), yf.i420, res.first, res.second);
                                     outFrames.push_back(std::move(yf));
                                 }
                             }
                         }
+                    }
+                } else if (blk && blk->GetTrackNumber() == aTrackNum) {
+                    for (int f = 0; f < blk->GetFrameCount(); ++f) {
+                        const mkvparser::Block::Frame& frm = blk->GetFrame(f);
+                        std::vector<uint8_t> ab(static_cast<size_t>(frm.len));
+                        if (frm.Read(&reader, ab.data()) == 0) aPkts.push_back(std::move(ab));
                     }
                 }
                 cl->GetNext(be, be);
@@ -206,11 +226,12 @@ public:
             cl = seg->GetNext(cl);
         }
         vpx_codec_destroy(&vDec);
+        DecodeMkvAudioPackets(aCodec, aPkts, outAudio);
         return !outFrames.empty();
     }
 
     static bool DecodeOgvFromRam(const std::vector<uint8_t>& ram, VideoProbeInfo& probe,
-                                 std::vector<YuvFrame>& outFrames, PcmBuffer& outAudio, bool probeOnly) {
+                                 std::vector<YuvFrame>& outFrames) {
         ogg_sync_state oy{};
         ogg_sync_init(&oy);
         char* syncBuf = ogg_sync_buffer(&oy, static_cast<long>(ram.size()));
@@ -256,9 +277,9 @@ public:
         probe.height = static_cast<int32_t>(ti.pic_height);
         probe.fps = (ti.fps_denominator > 0) ? (static_cast<float>(ti.fps_numerator) / ti.fps_denominator) : 30.0f;
         probe.valid = (probe.width > 0 && probe.height > 0);
-        if (probeOnly) {
+        if (!probe.valid) {
             th_setup_free(ts); ogg_stream_clear(&to); th_comment_clear(&tc); th_info_clear(&ti); ogg_sync_clear(&oy);
-            return probe.valid;
+            return false;
         }
 
         th_dec_ctx* td = th_decode_alloc(&ti, ts);
@@ -297,8 +318,12 @@ public:
         th_decode_free(td); ogg_stream_clear(&to); th_comment_clear(&tc); th_info_clear(&ti); ogg_sync_clear(&oy);
         return !outFrames.empty();
     }
-	
-	    static bool DecodeMp4OrAviFromRam(const std::vector<uint8_t>& ram, VideoProbeInfo& probe,
+
+    static void AppendAnnexBStart(std::vector<uint8_t>& dst) {
+        dst.push_back(0x00); dst.push_back(0x00); dst.push_back(0x00); dst.push_back(0x01);
+    }
+
+    static bool DecodeMp4OrAviFromRam(const std::vector<uint8_t>& ram, VideoProbeInfo& probe,
                                       std::vector<YuvFrame>& outFrames) {
         ISVCDecoder* rawDec = nullptr;
         if (WelsCreateDecoder(&rawDec) != 0 || !rawDec) return false;
@@ -316,9 +341,8 @@ public:
             std::memcpy(dst, v->data() + static_cast<size_t>(off), sz);
             return 0;
         };
-        if (MP4D_open(&mp4, readCb, const_cast<std::vector<uint8_t>*>(&ram), static_cast<int64_t>(ram.size())) == 0) {
-            return false;
-        }
+        if (MP4D_open(&mp4, readCb, const_cast<std::vector<uint8_t>*>(&ram), static_cast<int64_t>(ram.size())) == 0) return false;
+
         int vTrack = -1;
         for (unsigned i = 0; i < mp4.track_count; ++i) {
             const MP4D_track_t* tr = mp4.track + i;
@@ -333,16 +357,51 @@ public:
         }
         if (vTrack < 0 || !probe.valid) { MP4D_close(&mp4); return false; }
 
+        std::vector<uint8_t> nalBuf;
+        int spsIdx = 0, ppsIdx = 0, spsBytes = 0, ppsBytes = 0;
+        const void* spsPtr = nullptr;
+        const void* ppsPtr = nullptr;
+        while ((spsPtr = MP4D_read_sps(&mp4, static_cast<unsigned>(vTrack), spsIdx++, &spsBytes)) != nullptr) {
+            if (spsBytes > 0) {
+                AppendAnnexBStart(nalBuf);
+                const auto* b = static_cast<const uint8_t*>(spsPtr);
+                nalBuf.insert(nalBuf.end(), b, b + spsBytes);
+            }
+        }
+        while ((ppsPtr = MP4D_read_pps(&mp4, static_cast<unsigned>(vTrack), ppsIdx++, &ppsBytes)) != nullptr) {
+            if (ppsBytes > 0) {
+                AppendAnnexBStart(nalBuf);
+                const auto* b = static_cast<const uint8_t*>(ppsPtr);
+                nalBuf.insert(nalBuf.end(), b, b + ppsBytes);
+            }
+        }
+        if (!nalBuf.empty()) {
+            std::array<uint8_t*, 3> dummyPtrs{nullptr, nullptr, nullptr};
+            SBufferInfo dummyInfo{};
+            dec->DecodeFrameNoDelay(nalBuf.data(), static_cast<int>(nalBuf.size()), dummyPtrs.data(), &dummyInfo);
+        }
+
         auto res = CalcTargetResolution(probe.width, probe.height);
         const MP4D_track_t* tr = mp4.track + static_cast<size_t>(vTrack);
         for (unsigned s = 0; s < tr->sample_count; ++s) {
-            unsigned fBytes = 0, dts = 0, ts = 0, dur = 0;
-            int isSync = 0;
-            MP4D_file_offset_t off = MP4D_frame_offset(&mp4, static_cast<unsigned>(vTrack), s, &fBytes, &dts, &ts, &dur, &isSync);
-            if (fBytes == 0 || static_cast<size_t>(off) + fBytes > ram.size()) continue;
+            unsigned fBytes = 0, ts = 0, dur = 0;
+            MP4D_file_offset_t off = MP4D_frame_offset(&mp4, static_cast<unsigned>(vTrack), s, &fBytes, &ts, &dur);
+            if (fBytes < 5 || static_cast<size_t>(off) + fBytes > ram.size()) continue;
+            nalBuf.clear();
+            const uint8_t* p = ram.data() + static_cast<size_t>(off);
+            const uint8_t* end = p + fBytes;
+            while (p + 4 <= end) {
+                uint32_t nalLen = (static_cast<uint32_t>(*(p + 0)) << 24) | (static_cast<uint32_t>(*(p + 1)) << 16) |
+                                  (static_cast<uint32_t>(*(p + 2)) << 8) | static_cast<uint32_t>(*(p + 3));
+                p += 4;
+                if (nalLen == 0 || p + nalLen > end) break;
+                AppendAnnexBStart(nalBuf);
+                nalBuf.insert(nalBuf.end(), p, p + nalLen);
+                p += nalLen;
+            }
             std::array<uint8_t*, 3> yuvPtrs{nullptr, nullptr, nullptr};
             SBufferInfo bufInfo{};
-            if (dec->DecodeFrameNoDelay(ram.data() + static_cast<size_t>(off), static_cast<int>(fBytes), yuvPtrs.data(), &bufInfo) == 0 && bufInfo.iBufferStatus == 1) {
+            if (!nalBuf.empty() && dec->DecodeFrameNoDelay(nalBuf.data(), static_cast<int>(nalBuf.size()), yuvPtrs.data(), &bufInfo) == 0 && bufInfo.iBufferStatus == 1) {
                 int32_t sw = bufInfo.UsrData.sSystemBuffer.iWidth;
                 int32_t sh = bufInfo.UsrData.sSystemBuffer.iHeight;
                 int32_t sy = *(bufInfo.UsrData.sSystemBuffer.iStride + 0);
@@ -368,6 +427,7 @@ public:
         std::unique_ptr<OpusEncoder, decltype(encDel)> enc(opus_encoder_create(48000, pcm48.channels, OPUS_APPLICATION_AUDIO, &err), encDel);
         if (!enc || err != OPUS_OK) return;
         opus_encoder_ctl(enc.get(), OPUS_SET_BITRATE(32000));
+        opus_encoder_ctl(enc.get(), OPUS_SET_COMPLEXITY(5));
 
         uint64_t aTid = mux.AddAudioTrack(48000, pcm48.channels, 2);
         auto* aTrack = static_cast<mkvmuxer::AudioTrack*>(mux.GetTrackByNumber(aTid));
@@ -387,10 +447,7 @@ public:
             std::copy_n(pcm48.samples.begin() + static_cast<std::ptrdiff_t>(pos * static_cast<size_t>(pcm48.channels)),
                         avail * static_cast<size_t>(pcm48.channels), inBuf.begin());
             opus_int32 nb = opus_encode(enc.get(), inBuf.data(), static_cast<int>(kFrame), pktBuf.data(), static_cast<opus_int32>(pktBuf.size()));
-            if (nb > 0) {
-                uint64_t ptsNs = (static_cast<uint64_t>(pos) * 1000000000ULL) / 48000ULL;
-                mux.AddFrame(pktBuf.data(), static_cast<size_t>(nb), aTid, ptsNs, true);
-            }
+            if (nb > 0) mux.AddFrame(pktBuf.data(), static_cast<size_t>(nb), aTid, (static_cast<uint64_t>(pos) * 1000000000ULL) / 48000ULL, true);
         }
     }
 
@@ -422,14 +479,9 @@ public:
         int32_t w = frames.front().width, h = frames.front().height;
         vpx_codec_enc_cfg_t cfg{};
         if (vpx_codec_enc_config_default(vpx_codec_vp9_cx(), &cfg, 0) != VPX_CODEC_OK) return false;
-        cfg.g_w = static_cast<unsigned int>(w);
-        cfg.g_h = static_cast<unsigned int>(h);
-        cfg.g_timebase.num = 1;
-        cfg.g_timebase.den = 1000000;
-        cfg.g_threads = 4;
-        cfg.rc_end_usage = VPX_CQ;
-        cfg.rc_target_bitrate = 0;
-        cfg.g_pass = VPX_RC_ONE_PASS;
+        cfg.g_w = static_cast<unsigned int>(w); cfg.g_h = static_cast<unsigned int>(h);
+        cfg.g_timebase.num = 1; cfg.g_timebase.den = 1000000; cfg.g_threads = 4;
+        cfg.rc_end_usage = VPX_CQ; cfg.rc_target_bitrate = 0; cfg.g_pass = VPX_RC_ONE_PASS;
 
         vpx_codec_ctx_t enc{};
         if (vpx_codec_enc_init(&enc, vpx_codec_vp9_cx(), &cfg, 0) != VPX_CODEC_OK) return false;
@@ -444,27 +496,23 @@ public:
         uint64_t vTid = mux.AddVideoTrack(w, h, 1);
         auto* vTrack = static_cast<mkvmuxer::VideoTrack*>(mux.GetTrackByNumber(vTid));
         if (vTrack) { vTrack->set_codec_id(mkvmuxer::Tracks::kVp9CodecId); vTrack->set_frame_rate(std::min(30.0f, fps)); }
-		MuxOpusAudioTrack(mux, audio);
+        MuxOpusAudioTrack(mux, audio);
 
         vpx_image_t raw{};
         vpx_img_wrap(&raw, VPX_IMG_FMT_I420, static_cast<unsigned int>(w), static_cast<unsigned int>(h), 1, const_cast<uint8_t*>(frames.front().i420.data()));
         size_t ySz = static_cast<size_t>(w) * static_cast<size_t>(h);
-        size_t uvSz = ySz / 4;
-
         for (size_t i = 0; i < frames.size(); ++i) {
             const auto& f = frames.at(i);
             *(raw.planes + 0) = const_cast<uint8_t*>(f.i420.data());
             *(raw.planes + 1) = const_cast<uint8_t*>(f.i420.data() + ySz);
-            *(raw.planes + 2) = const_cast<uint8_t*>(f.i420.data() + ySz + uvSz);
+            *(raw.planes + 2) = const_cast<uint8_t*>(f.i420.data() + ySz + ySz / 4);
             int64_t dur = (i + 1 < frames.size()) ? std::max<int64_t>(1, frames.at(i + 1).ptsUs - f.ptsUs) : 33333LL;
             if (vpx_codec_encode(&enc, &raw, f.ptsUs, static_cast<unsigned long>(dur), 0, VPX_DL_GOOD_QUALITY) == VPX_CODEC_OK) {
                 vpx_codec_iter_t it = nullptr;
                 const vpx_codec_cx_pkt_t* pkt = nullptr;
                 while ((pkt = vpx_codec_get_cx_data(&enc, &it)) != nullptr) {
-                    if (pkt->kind == VPX_CODEC_CX_FRAME_PKT) {
-                        bool kf = (pkt->data.frame.flags & VPX_FRAME_IS_KEY) != 0;
-                        mux.AddFrame(static_cast<const uint8_t*>(pkt->data.frame.buf), pkt->data.frame.sz, vTid, static_cast<uint64_t>(pkt->data.frame.pts) * 1000ULL, kf);
-                    }
+                    if (pkt->kind == VPX_CODEC_CX_FRAME_PKT)
+                        mux.AddFrame(static_cast<const uint8_t*>(pkt->data.frame.buf), pkt->data.frame.sz, vTid, static_cast<uint64_t>(pkt->data.frame.pts) * 1000ULL, (pkt->data.frame.flags & VPX_FRAME_IS_KEY) != 0);
                 }
             }
         }
@@ -472,10 +520,8 @@ public:
         vpx_codec_iter_t it = nullptr;
         const vpx_codec_cx_pkt_t* pkt = nullptr;
         while ((pkt = vpx_codec_get_cx_data(&enc, &it)) != nullptr) {
-            if (pkt->kind == VPX_CODEC_CX_FRAME_PKT) {
-                bool kf = (pkt->data.frame.flags & VPX_FRAME_IS_KEY) != 0;
-                mux.AddFrame(static_cast<const uint8_t*>(pkt->data.frame.buf), pkt->data.frame.sz, vTid, static_cast<uint64_t>(pkt->data.frame.pts) * 1000ULL, kf);
-            }
+            if (pkt->kind == VPX_CODEC_CX_FRAME_PKT)
+                mux.AddFrame(static_cast<const uint8_t*>(pkt->data.frame.buf), pkt->data.frame.sz, vTid, static_cast<uint64_t>(pkt->data.frame.pts) * 1000ULL, (pkt->data.frame.flags & VPX_FRAME_IS_KEY) != 0);
         }
         mux.Finalize();
         vpx_codec_destroy(&enc);
@@ -491,39 +537,35 @@ public:
         std::error_code ec;
         for (fs::recursive_directory_iterator it(state.currentDir, fs::directory_options::skip_permission_denied, ec), end; it != end; it.increment(ec)) {
             if (ec) { ec.clear(); continue; }
-            if (it->is_regular_file(ec) && targetExts.find(FileTools::ToLower(it->path().extension().string())) != targetExts.end() && history.find(it->path().string()) == history.end()) {
+            if (it->is_regular_file(ec) && targetExts.find(FileTools::ToLower(it->path().extension().string())) != targetExts.end() && history.find(it->path().string()) == history.end())
                 videos.push_back(it->path());
-            }
         }
         int total = static_cast<int>(videos.size());
-        state.progressTotal.store(total);
-        state.progressCurrent.store(0);
+        state.progressTotal.store(total); state.progressCurrent.store(0);
         if (total == 0) { state.AppendLog("[-] Nenhum vídeo novo encontrado."); return; }
 
         int okCount = 0;
         for (const auto& src : videos) {
             if (state.cancelRequested.load()) break;
             std::vector<uint8_t> inRam, outRam;
-            if (!AudioTools::LoadFileToRam(src, inRam)) { state.progressCurrent.fetch_add(1); continue; }
+            if (!AudioTools::LoadFileToRam(src, inRam)) { state.AppendLog("[-] Falha ler: " + src.filename().string()); state.progressCurrent.fetch_add(1); continue; }
             std::string ext = FileTools::ToLower(src.extension().string());
-            VideoProbeInfo probe{};
-            std::vector<YuvFrame> frames;
-            PcmBuffer audio;
-            bool okDec = false;
-            if (ext == ".ogv") okDec = DecodeOgvFromRam(inRam, probe, frames, audio, false);
-            else if (ext == ".mp4" || ext == ".avi") okDec = DecodeMp4OrAviFromRam(inRam, probe, frames);
-            else okDec = DecodeMkvWebmFromRam(inRam, probe, frames, audio, false);
+            VideoProbeInfo probe{}; std::vector<YuvFrame> frames; PcmBuffer audio;
+            bool okDec = (ext == ".ogv") ? DecodeOgvFromRam(inRam, probe, frames)
+                       : ((ext == ".mp4" || ext == ".avi") ? DecodeMp4OrAviFromRam(inRam, probe, frames)
+                       : DecodeMkvWebmFromRam(inRam, probe, frames, audio));
+            inRam.clear(); inRam.shrink_to_fit();
             if (ext == ".webm" && probe.valid && probe.fps <= 30.1f && probe.bitrateKbps > 0 && probe.bitrateKbps <= 1000) {
-                AppendHistory(histPath, src); state.progressCurrent.fetch_add(1); continue;
+                AppendHistory(histPath, src); state.AppendLog("[=] Já otimizado: " + src.filename().string()); state.progressCurrent.fetch_add(1); continue;
             }
-            if (okDec && EncodeWebmToRam(frames, audio, probe.fps, outRam) && !outRam.empty()) {
+            if (!okDec || frames.empty()) { state.AppendLog("[-] Falha decode (" + ext + "): " + src.filename().string()); state.progressCurrent.fetch_add(1); continue; }
+            if (EncodeWebmToRam(frames, audio, probe.fps, outRam) && !outRam.empty()) {
                 fs::path dst = src; dst.replace_extension(".webm");
                 fs::remove(src, ec);
                 std::ofstream out(dst, std::ios::binary | std::ios::trunc);
                 out.write(reinterpret_cast<const char*>(outRam.data()), static_cast<std::streamsize>(outRam.size()));
-                out.close();
-                AppendHistory(histPath, dst); ++okCount;
-            }
+                out.close(); AppendHistory(histPath, dst); ++okCount;
+            } else state.AppendLog("[-] Falha encode VP9: " + src.filename().string());
             state.progressCurrent.fetch_add(1);
         }
         state.AppendLog(state.cancelRequested.load() ? "[!] Vídeos cancelados." : ("[✓] Vídeos concluídos: " + std::to_string(okCount) + "/" + std::to_string(total)));

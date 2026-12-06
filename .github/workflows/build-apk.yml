@@ -94,18 +94,22 @@ jobs:
           open("app/src/main/AndroidManifest.xml", "w").write(xml)
           '
 
-      - name: Compilar e Assinar APK Release (Debug Keystore)
+      - name: Compilar e Assinar APK Release
         run: |
           gradle wrapper --gradle-version 8.5 --no-daemon
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
 
+          rm -f release.keystore aligned.apk
+          keytool -genkeypair -v -keystore release.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
+
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
           UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
           SIGNED_APK="app/build/outputs/apk/release/Worick-B-Renpy-Suite-v1.0.0.apk"
-          ./gradlew signingReport --no-daemon
+
           "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" aligned.apk
-          "$BUILD_TOOLS/apksigner" sign --ks "$HOME/.android/debug.keystore" --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" aligned.apk
 
       - name: Upload APK Release
         uses: actions/upload-artifact@v4

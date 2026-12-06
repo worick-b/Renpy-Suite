@@ -111,8 +111,12 @@ jobs:
           "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" aligned.apk
 
-      - name: Upload APK Release
-        uses: actions/upload-artifact@v4
+      - name: Publicar APK na Release
+        uses: softprops/action-gh-release@v2
         with:
-          name: Worick-B_Renpy-Suite-Release
-          path: Worick-B_Renpy-Suite-Release.apk
+          tag_name: v1.0.0
+          name: "Worick-B Renpy Suite v1.0.0"
+          overwrite: true
+          body: |
+            Suite de Otimização Ren'Py nativa em C++17 (**ShawarmaUI + libvpx VP9 + libopus + libwebp**) com processamento 100% em RAM.
+          files: app/build/outputs/apk/release/Worick-B-Renpy-Suite-v1.0.0.apk

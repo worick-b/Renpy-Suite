@@ -198,6 +198,7 @@ public:
         std::unique_ptr<OpusEncoder, decltype(encDel)> enc(opus_encoder_create(48000, pcm.channels, OPUS_APPLICATION_AUDIO, &err), encDel);
         if (!enc || err != OPUS_OK) return false;
         opus_encoder_ctl(enc.get(), OPUS_SET_BITRATE(32000));
+        opus_encoder_ctl(enc.get(), OPUS_SET_COMPLEXITY(5));
 
         ogg_stream_state os{};
         if (ogg_stream_init(&os, 0x52454E50) != 0) return false;

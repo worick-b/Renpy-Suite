@@ -52,7 +52,8 @@ add_library(rockbox_wma STATIC
     "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/lib/mdct_lookup.c"
     "${CMAKE_CURRENT_BINARY_DIR}/rb_shim/rb_wma_bridge.c"
 )
-target_compile_definitions(rockbox_wma PRIVATE ICONST_ATTR= ICODE_ATTR= IBSS_ATTR= MEM_ALIGN_ATTR= DEBUGF=\(...\)= swap32=__builtin_bswap32 swap16=__builtin_bswap16)
+target_compile_definitions(rockbox_wma PRIVATE ICONST_ATTR= ICODE_ATTR= IBSS_ATTR= MEM_ALIGN_ATTR=)
+target_compile_options(rockbox_wma PRIVATE -include "${CMAKE_CURRENT_BINARY_DIR}/rb_shim/codeclib.h")
 target_include_directories(rockbox_wma BEFORE PUBLIC "${CMAKE_CURRENT_BINARY_DIR}/rb_shim")
 target_include_directories(rockbox_wma PUBLIC "${TP_DIR}/rockbox_wma/lib/rbcodec" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libwma" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/libasf" "${TP_DIR}/rockbox_wma/lib/rbcodec/codecs/lib")
 

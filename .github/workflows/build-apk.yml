@@ -30,9 +30,9 @@ jobs:
           GH="https://github.com"
           git clone --depth 1 "$GH/worick-b/KiraThorneUI" kirathorne_ui_src
           mkdir -p include third_party
-          cp kirathorne_ui_src/include/kirathorneUI_Android.h include/
-          cp kirathorne_ui_src/include/kirathorneUI_Icons.h include/
+          find kirathorne_ui_src/include -type f -iname "kirathorneui*.h" -exec cp {} include/ \;
           cp -r kirathorne_ui_src/third_party/nanovg third_party/
+          rm -rf kirathorne_ui_src
           git clone --depth 1 --branch v1.4.0 "$GH/webmproject/libwebp" third_party/libwebp
           git clone --depth 1 "$GH/mackron/dr_libs" third_party/dr_libs
           git clone --depth 1 --branch v1.3.5 "$GH/xiph/ogg" third_party/libogg

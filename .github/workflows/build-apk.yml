@@ -149,9 +149,9 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v1.0.0
-          name: "Worick-B Renpy Suite v1.0.0"
+          name: "Build"
           body: |
-            Suite de Otimização Ren'Py nativa em C++17 (**ShawarmaUI + libvpx VP9 + libopus + libwebp**) com processamento 100% em RAM.
+            Worick-B Renpy Suite.
           files: |
             Worick-B-Renpy-Suite-v1.0.0.apk
             sha256sums.txt

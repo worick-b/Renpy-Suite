@@ -1,20 +1,25 @@
-name: Build Renpy Suite APK
+name: Build
 
 on:
   workflow_dispatch:
-  
+
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  build-apk:
+    runs-on: ubuntu-24.04
+
     steps:
       - name: Checkout Worick-B_Renpy-Suite
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
 
       - name: Configurar JDK 17 e ferramentas nativas
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: '17'
           distribution: 'temurin'
@@ -22,23 +27,24 @@ jobs:
       - name: Puxar dependências C/C++ (UI, WebP, Áudio e Vídeo)
         run: |
           sudo apt-get update && sudo apt-get install -y yasm nasm autoconf automake libtool pkg-config
-          git clone --depth 1 https://github.com/worick-b/ShawarmaUI shawarma_ui_src
+          GH="https://github.com"
+          git clone --depth 1 "$GH/worick-b/KiraThorneUI" kirathorne_ui_src
           mkdir -p include third_party
-          cp shawarma_ui_src/include/ShawarmaUI_Android.h include/
-          cp shawarma_ui_src/include/ShawarmaIcons.h include/
-          cp -r shawarma_ui_src/third_party/nanovg third_party/
-          git clone --depth 1 --branch v1.4.0 https://github.com/webmproject/libwebp third_party/libwebp
-          git clone --depth 1 https://github.com/mackron/dr_libs third_party/dr_libs
-          git clone --depth 1 --branch v1.3.5 https://github.com/xiph/ogg third_party/libogg
-          git clone --depth 1 --branch v1.3.7 https://github.com/xiph/vorbis third_party/libvorbis
-          git clone --depth 1 --branch v1.5.2 https://gitlab.xiph.org/xiph/opus.git third_party/libopus
-          git clone --depth 1 --branch v0.12 https://github.com/xiph/opusfile third_party/opusfile
-          git clone --depth 1 --branch v1.1.1 https://github.com/xiph/theora third_party/libtheora
-          git clone --depth 1 --branch v1.14.1 https://github.com/webmproject/libvpx/ third_party/libvpx
-          git clone --depth 1 https://github.com/webmproject/libwebm/ third_party/libwebm
-          git clone --depth 1 --branch v2.4.1 https://github.com/cisco/openh264 third_party/openh264
-          git clone --depth 1 https://github.com/lieff/minimp4 third_party/minimp4
-          git clone --depth 1 --filter=blob:none --sparse https://github.com/Rockbox/rockbox third_party/rockbox_wma
+          cp kirathorne_ui_src/include/kirathorneUI_Android.h include/
+          cp kirathorne_ui_src/include/kirathorneUI_Icons.h include/
+          cp -r kirathorne_ui_src/third_party/nanovg third_party/
+          git clone --depth 1 --branch v1.4.0 "$GH/webmproject/libwebp" third_party/libwebp
+          git clone --depth 1 "$GH/mackron/dr_libs" third_party/dr_libs
+          git clone --depth 1 --branch v1.3.5 "$GH/xiph/ogg" third_party/libogg
+          git clone --depth 1 --branch v1.3.7 "$GH/xiph/vorbis" third_party/libvorbis
+          git clone --depth 1 --branch v1.5.2 "https://xiph.org" third_party/libopus
+          git clone --depth 1 --branch v0.12 "$GH/xiph/opusfile" third_party/opusfile
+          git clone --depth 1 --branch v1.1.1 "$GH/xiph/theora" third_party/libtheora
+          git clone --depth 1 --branch v1.14.1 "$GH/webmproject/libvpx/" third_party/libvpx
+          git clone --depth 1 "$GH/webmproject/libwebm/" third_party/libwebm
+          git clone --depth 1 --branch v2.4.1 "$GH/cisco/openh264" third_party/openh264
+          git clone --depth 1 "$GH/lieff/minimp4" third_party/minimp4
+          git clone --depth 1 --filter=blob:none --sparse "$GH/Rockbox/rockbox" third_party/rockbox_wma
           cd third_party/rockbox_wma
           git sparse-checkout set --no-cone /lib/rbcodec/codecs/libwma/* /lib/rbcodec/codecs/libasf/* /lib/rbcodec/codecs/*.h /lib/rbcodec/*.h /lib/rbcodec/codecs/lib/*
           cd ../..
@@ -52,10 +58,10 @@ jobs:
             if [ "$ABI" = "arm64-v8a" ]; then VPX_TGT="arm64-android-gcc"; OH_ARCH="arm64"; HOST="aarch64-linux-android"; else VPX_TGT="armv7-android-gcc"; OH_ARCH="arm"; HOST="armv7a-linux-androideabi"; fi
             mkdir -p third_party/libvpx/build_$ABI && cd third_party/libvpx/build_$ABI
             CC=${HOST}24-clang CXX=${HOST}24-clang++ AS="${HOST}24-clang -c" AR=llvm-ar RANLIB=llvm-ranlib STRIP=llvm-strip ../configure --target=$VPX_TGT --enable-pic --disable-examples --disable-tools --disable-docs --disable-unit-tests --enable-vp8 --enable-vp9 --enable-realtime-only
-            make -j4 && cd ../../..
+            make -j$(nproc) && cd ../../..
             mkdir -p third_party/openh264/build_$ABI
             make -C third_party/openh264 OS=android NDKROOT="$NDK_DIR" TARGET=android-24 ARCH=$OH_ARCH clean
-            make -C third_party/openh264 OS=android NDKROOT="$NDK_DIR" TARGET=android-24 ARCH=$OH_ARCH libopenh264.a -j4
+            make -C third_party/openh264 OS=android NDKROOT="$NDK_DIR" TARGET=android-24 ARCH=$OH_ARCH libopenh264.a -j$(nproc)
             cp third_party/openh264/libopenh264.a third_party/openh264/build_$ABI/
           done
 
@@ -111,12 +117,41 @@ jobs:
           "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" aligned.apk
 
+      - name: Upload do artefato
+        uses: actions/upload-artifact@v6
+        with:
+          name: renpy-suite-apk
+          path: app/build/outputs/apk/release/Worick-B-Renpy-Suite-v1.0.0.apk
+          retention-days: 7
+
+  publish-release:
+    needs: build-apk
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - name: Baixar artefato
+        uses: actions/download-artifact@v8
+        with:
+          merge-multiple: true
+
+      - name: Gerar checksum SHA256
+        run: sha256sum Worick-B-Renpy-Suite-v1.0.0.apk > sha256sums.txt
+
+      - name: Gerar comprovante de origem (Attestation)
+        uses: actions/attest@v4
+        with:
+          subject-path: 'Worick-B-Renpy-Suite-v1.0.0.apk'
+
       - name: Publicar APK na Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: v1.0.0
           name: "Worick-B Renpy Suite v1.0.0"
-          overwrite_files: true
           body: |
             Suite de Otimização Ren'Py nativa em C++17 (**ShawarmaUI + libvpx VP9 + libopus + libwebp**) com processamento 100% em RAM.
-          files: app/build/outputs/apk/release/Worick-B-Renpy-Suite-v1.0.0.apk
+          files: |
+            Worick-B-Renpy-Suite-v1.0.0.apk
+            sha256sums.txt

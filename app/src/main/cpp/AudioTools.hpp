@@ -208,7 +208,7 @@ public:
         std::vector<std::thread> pool;
         for (int t = 0; t < 4; ++t) pool.emplace_back(worker);
         for (auto& th : pool) if (th.joinable()) th.join();
-        state.AppendLog(state.cancelRequested.load() ? "Áudios Cancelados." : ("Áudios Concluídos: " + std::to_string(okCount.load()) + "/" + std::to_string(total)));
+        state.AppendLog(state.cancelRequested.load() ? "Cancelado." : ("Concluído: " + std::to_string(okCount.load()) + "/" + std::to_string(total)));
     }
 };
 

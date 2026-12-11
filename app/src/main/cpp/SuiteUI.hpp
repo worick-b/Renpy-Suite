@@ -17,9 +17,9 @@ public:
     void RenderHeader(KTUI::Context& ctx) {
         if (auto p = ctx.Panel()) {
             std::string title = std::string(KTUI_Icons::Gamepad) + "  Worick B. Ren'Py Suite";
-            ctx.TextColored(ctx.style.accent, title, true);
-            ctx.SameLineRight(42);
-            if (ctx.Button(std::string(KTUI_Icons::Menu), 42, 32, ctx.style.secondaryBtn, ctx.style.secondaryBtnHover)) {
+            ctx.AlignText().TextColored(ctx.style.accent, title, true);
+            ctx.SameLineRight(46);
+            if (ctx.Button(std::string(KTUI_Icons::Menu), 46, 34, ctx.style.secondaryBtn, ctx.style.secondaryBtnHover)) {
                 sideMenuOpen = !sideMenuOpen;
             }
 
@@ -283,11 +283,12 @@ public:
         }
         RenderFolderModal(ctx);
         if (state.needsStoragePermission) ctx.OpenPopup("modal_perm");
-        RenderModals(ctx);
         RenderSideMenu(ctx);
+        RenderModals(ctx);
     }
 
     void RenderSideMenu(KTUI::Context& ctx) {
+        if (!sideMenuOpen) return;
         if (auto drawer = ctx.SideMenu("suite_drawer", sideMenuOpen, 285)) {
             std::string hdr = std::string(KTUI_Icons::Settings) + "  Configurações";
             ctx.TextTitle(hdr, ctx.style.accent);

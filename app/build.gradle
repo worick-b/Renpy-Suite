@@ -17,7 +17,7 @@ android {
         }
         externalNativeBuild {
             cmake {
-                cppFlags '-std=c++17 -O3 -fexceptions -frtti'
+                cppFlags '-std=c++17 -Os -pipe -fexceptions -fno-rtti -fno-math-errno -fno-trapping-math -ffunction-sections -fdata-sections'
             }
         }
     }
@@ -39,3 +39,4 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+

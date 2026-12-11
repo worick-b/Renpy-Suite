@@ -289,7 +289,7 @@ public:
     }
 
     static void RunConvertVideos(SuiteState& state) {
-        state.activeTaskName = "Convertendo Vídeos (VP9 CRF 38)";
+        state.activeTaskName = "Convertendo Vídeos";
         const std::unordered_set<std::string> targetExts = {".mp4", ".mkv", ".avi", ".ogv", ".webm"};
         const fs::path histPath = state.currentDir / "suite_historico.txt";
         auto history = LoadHistory(histPath);
@@ -309,9 +309,9 @@ public:
         int total = static_cast<int>(videos.size());
         state.progressTotal.store(total * 100);
         state.progressCurrent.store(0);
-        if (total == 0) { state.AppendLog("[-] Nenhum vídeo novo encontrado."); return; }
+        if (total == 0) { state.AppendLog("Nenhum vídeo encontrado."); return; }
 
-        state.AppendLog("[+] Iniciando conversão nativa de " + std::to_string(total) + " vídeo(s)...");
+        state.AppendLog("Convertendo " + std::to_string(total) + " vídeos");
         int okCount = 0;
 
         for (size_t i = 0; i < videos.size() && !state.cancelRequested.load(); ++i) {
@@ -323,7 +323,7 @@ public:
                 WebmProbeInfo info = InspectWebmRam(src);
                 if ((info.fps <= 0.0f || info.fps <= 30.1f) && (info.bitrateKbps <= 0 || info.bitrateKbps <= 1000)) {
                     AppendHistory(histPath, src);
-                    state.AppendLog("[=] Já otimizado: " + src.filename().string());
+                    state.AppendLog("Já otimizado: " + src.filename().string());
                     state.progressCurrent.store(baseProg + 100);
                     continue;
                 }
@@ -348,7 +348,7 @@ public:
             state.progressCurrent.store(baseProg + 100);
         }
 
-        state.AppendLog(state.cancelRequested.load() ? "[!] Vídeos cancelados." : ("[✓] Vídeos concluídos: " + std::to_string(okCount) + "/" + std::to_string(total)));
+        state.AppendLog(state.cancelRequested.load() ? "Cancelado." : ("Concluído! " + std::to_string(okCount) + "/" + std::to_string(total)));
     }
 };
 

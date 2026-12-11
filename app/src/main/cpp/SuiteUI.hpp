@@ -292,7 +292,7 @@ public:
             std::string hdr = std::string(KTUI_Icons::Settings) + "  Configurações";
             ctx.TextTitle(hdr, ctx.style.accent);
             ctx.SameLineRight(36);
-            if (ctx.Button(std::string(KTUI_Icons::X), 36, 30, ctx.style.secondaryBtn, ctx.style.secondaryBtnHover)) {
+            if (ctx.Button(std::string(KTUI_Icons::SquareX), 36, 30, ctx.style.secondaryBtn, ctx.style.secondaryBtnHover)) {
                 sideMenuOpen = false;
             }
             ctx.Separator();

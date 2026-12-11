@@ -88,6 +88,24 @@ static void CopyClipboardJni(ANativeActivity* act, const std::string& text) {
     if (att) act->vm->DetachCurrentThread();
 }
 
+static void UpdateSafeAreaFromJni(EngineContext& eng) {
+    ANativeActivity* act = eng.app ? eng.app->activity : nullptr;
+    if (!act || !act->vm) return;
+    JNIEnv* env = nullptr; bool att = false;
+    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return;
+        att = true;
+    }
+    jclass cls = env->GetObjectClass(act->clazz);
+    jmethodID midTop = env->GetMethodID(cls, "getTopInsetPx", "()I");
+    jmethodID midBot = env->GetMethodID(cls, "getBottomInsetPx", "()I");
+    int topPx = midTop ? env->CallIntMethod(act->clazz, midTop) : 0;
+    int botPx = midBot ? env->CallIntMethod(act->clazz, midBot) : 0;
+    env->DeleteLocalRef(cls);
+    if (att) act->vm->DetachCurrentThread();
+    eng.ui.SetSafeAreaInsets(topPx, botPx);
+}
+
 static bool InitDisplay(EngineContext& eng) {
     const std::array<EGLint, 15> attribs = {
         EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
@@ -118,7 +136,7 @@ static bool InitDisplay(EngineContext& eng) {
 
     eng.vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
     eng.ui.ApplyTheme(KTUI::Theme::SilverFang);
-    eng.ui.SetSafeAreaInsets(static_cast<int>(8.0f * density), static_cast<int>(8.0f * density));
+    UpdateSafeAreaFromJni(eng);
     eng.ui.InitGLES3(eng.vg, density);
     eng.suite.app.state.needsStoragePermission = !CheckStoragePermJni(eng.app->activity);
     eng.suite.app.state.onRequestStoragePermission = [act = eng.app->activity]() { OpenStoragePermJni(act); };
@@ -156,6 +174,7 @@ static void HandleAppCmd(android_app* app, int32_t cmd) {
     else if (cmd == APP_CMD_WINDOW_RESIZED && eng->initialized) {
         eglQuerySurface(eng->display, eng->surface, EGL_WIDTH, &eng->width);
         eglQuerySurface(eng->display, eng->surface, EGL_HEIGHT, &eng->height);
+        UpdateSafeAreaFromJni(*eng);
     }
 }
 

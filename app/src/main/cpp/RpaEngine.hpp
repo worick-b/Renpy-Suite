@@ -264,7 +264,7 @@ public:
                 rpaFiles.push_back(entry.path());
             }
         }
-        if (rpaFiles.empty()) { state.AppendLog("[-] Nenhum .rpa encontrado."); return; }
+        if (rpaFiles.empty()) { state.AppendLog("Nenhum rpa encontrado."); return; }
 
         struct LoadedRpa { fs::path path; uint64_t key; IndexMap entries; };
         std::vector<LoadedRpa> loadedList;
@@ -288,13 +288,13 @@ public:
                 totalInternalFiles += static_cast<int>(idxMap.size());
                 loadedList.push_back(LoadedRpa{rpaPath, key, std::move(idxMap)});
             } else {
-                state.AppendLog("[-] Falha no índice: " + rpaPath.filename().string());
+                state.AppendLog("Falha no índice: " + rpaPath.filename().string());
             }
         }
 
         state.progressTotal.store(totalInternalFiles);
         state.progressCurrent.store(0);
-        state.AppendLog("[+] Extraindo " + std::to_string(totalInternalFiles) + " arquivos de " + std::to_string(loadedList.size()) + " RPA...");
+        state.AppendLog("Extraindo " + std::to_string(totalInternalFiles) + " arquivos de " + std::to_string(loadedList.size()) + " RPA");
 
         fs::path outRoot = state.currentDir / "extraido";
         fs::create_directories(outRoot, ec);
@@ -339,8 +339,8 @@ public:
             in.close();
             if (ok && !state.cancelRequested.load() && fs::remove(rpa.path, ec)) ++removed;
         }
-        if (state.cancelRequested.load()) state.AppendLog("[!] Extração cancelada pelo usuário.");
-        else state.AppendLog("[✓] RPA extraídos: " + std::to_string(removed) + "/" + std::to_string(loadedList.size()));
+        if (state.cancelRequested.load()) state.AppendLog("Extração cancelada pelo usuário.");
+        else state.AppendLog("Extraídos: " + std::to_string(removed) + "/" + std::to_string(loadedList.size()));
     }
 
     static void RunPackRpa(SuiteState& state) {
@@ -381,18 +381,18 @@ public:
         state.progressTotal.store(totalFiles);
         state.progressCurrent.store(0);
         if (buckets.empty()) {
-            state.AppendLog("[-] Nenhum arquivo válido para compactar.");
+            state.AppendLog("Nenhum arquivo válido para compactar.");
             return;
         }
 
-        state.AppendLog("[+] Iniciando geração de " + std::to_string(buckets.size()) + " pacote(s) .rpa...");
+        state.AppendLog("Iniciando geração de " + std::to_string(buckets.size()) + " pacote rpa");
         constexpr uint32_t kObfuscationKey = 0xDEADBEEFu;
 
         for (const auto& bucket : buckets) {
             fs::path outRpa = state.currentDir / bucket.first;
             std::ofstream out(outRpa, std::ios::binary | std::ios::trunc);
             if (!out.is_open()) {
-                state.AppendLog("[-] Falha ao criar: " + bucket.first);
+                state.AppendLog("Falha ao criar: " + bucket.first);
                 continue;
             }
 
@@ -426,7 +426,7 @@ public:
             if (!packOk || !ZlibCompress(rawPickle, compPickle)) {
                 out.close();
                 fs::remove(outRpa, ec);
-                state.AppendLog("[-] Erro ao comprimir índice de " + bucket.first + " (originais mantidos).");
+                state.AppendLog("Erro ao comprimir índice de " + bucket.first + " (originais mantidos).");
                 continue;
             }
 
@@ -443,7 +443,7 @@ public:
 
             if (fs::exists(outRpa, ec) && fs::file_size(outRpa, ec) > 0) {
                 for (const auto& src : bucket.second) fs::remove(src, ec);
-                state.AppendLog("[✓] " + bucket.first + " gerado e originais limpos!");
+                state.AppendLog("Concluído! " + bucket.first + " gerado e originais limpos!");
             }
         }
         FileTools::CleanEmptyDirectories(state.currentDir);

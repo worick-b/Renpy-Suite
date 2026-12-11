@@ -2,16 +2,16 @@
 
 | Worick B. — Ren'Py Suite |
 | :--- |
-| Sexy toolkit for unpacking, packing, optimizing, and managing Ren'Py game assets directly on-device. |
+| A sexy, all-in-one toolkit to unpack, pack, shrink, and organize Ren'Py game assets right on your phone. |
 
-## ✨ Features
+## ✨ What it does
 
-| Feature | What it does |
+| Feature | How it helps you |
 | :--- | :--- |
-| **Native UI & Performance** | Built with `NativeActivity`, OpenGL ES 3.0, `NanoVG`, and `KiraThorneUI`, running tasks asynchronously on efficiency cores (`nice 15`) with automatic screen wake-lock. |
-| **RPA Archive Engine** | Unpacks and packs `RPA-3.0` archives (`audio.rpa`, `video.rpa`, `images.rpa`, `font.rpa`, `script.rpa`, `archive.rpa`) using native `zlib` compression and a custom C++ Pickle reader/serializer. |
-| **Video Optimization** | In-memory transcoding (`FFmpeg 8.1 FOSS` + `libvpx` + `libopus`) to VP9 (`CRF 38`, capped at 1080p / 30fps) + Opus audio (`32 kbps`), skipping already-optimized `.webm` files. |
-| **Image & Audio Tools** | Batch WebP conversion/restoration (`libwebp`), PNG/JPG optimization (`libimagequant` + `libjpeg-turbo`), and native audio transcoding (`libopus` / `libmp3lame`). |
-| **Project Maintenance** | Lists file extensions, batch-renames `.rpy` scripts, cleans empty directories, and deletes files by category (`.rpy`, `.rpyc`, audio, or video). |
-| **Architectures** | Compiled for `Android 9+`. |
-| **Disclaimer** | `A personal project, don't expect a dev master blaster (12" Version)`. |
+| **Smooth & Battery-Friendly** | A super responsive interface built to handle heavy tasks in the background without freezing or overheating your phone—plus, it keeps your screen awake automatically until everything is done. |
+| **RPA Unpacker & Packer** | Easily open or create standard Ren'Py archive files (`audio.rpa`, `images.rpa`, `script.rpa`, etc.) directly on your device, no PC needed. |
+| **Video Shrinker** | Automatically compresses heavy videos into lighter formats (capped at 1080p / 30fps) without ruining the quality, and skips files that are already optimized to save you time. |
+| **Image & Audio Optimizer** | Batch-converts images to WebP (or reverts them back), reduces PNG/JPG file sizes without noticeable quality loss, and shrinks bulky music and sound files. |
+| **Cleanup & Organization** | Shows all file types in a folder, batch-renames `.rpy` scripts, clears out empty folders, and lets you wipe files by category (audio, video, scripts) in a tap. |
+| **Compatibility** | Runs on **Android 9 and up**. |
+| **Disclaimer** | `Just a personal project, don't expect some crazy dev master blaster (12" Version).` |

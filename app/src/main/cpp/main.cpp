@@ -103,8 +103,8 @@ static void HandleAppCmd(android_app* app, int32_t cmd) {
     if (cmd == APP_CMD_INIT_WINDOW && eng->app->window != nullptr) InitDisplay(*eng);
     else if (cmd == APP_CMD_TERM_WINDOW) TermDisplay(*eng);
     else if (cmd == APP_CMD_WINDOW_RESIZED && eng->initialized) {
-        eglQuerySurface(eng.display, eng.surface, EGL_WIDTH, &eng.width);
-        eglQuerySurface(eng.display, eng.surface, EGL_HEIGHT, &eng.height);
+        eglQuerySurface(eng->display, eng->surface, EGL_WIDTH, &eng->width);
+        eglQuerySurface(eng->display, eng->surface, EGL_HEIGHT, &eng->height);
     }
 }
 

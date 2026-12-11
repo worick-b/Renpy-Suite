@@ -102,7 +102,7 @@ static bool InitDisplay(EngineContext& eng) {
 
     eng.vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
     eng.ui.ApplyTheme(KTUI::Theme::SilverFang);
-    eng.ui.SetSafeAreaInsets(static_cast<int>(28.0f * density), static_cast<int>(16.0f * density));
+    eng.ui.SetSafeAreaInsets(static_cast<int>(8.0f * density), static_cast<int>(8.0f * density));
     eng.ui.InitGLES3(eng.vg, density);
     eng.suite.app.state.needsStoragePermission = !CheckStoragePermJni(eng.app->activity);
     eng.suite.app.state.onRequestStoragePermission = [act = eng.app->activity]() { OpenStoragePermJni(act); };

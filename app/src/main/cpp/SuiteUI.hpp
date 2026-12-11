@@ -45,10 +45,10 @@ public:
                 ctx.SameLineRight(105);
                 bool cancelling = state.cancelRequested.load();
                 if (auto d = ctx.Disabled(cancelling)) {
-                    std::string cLbl = cancelling ? "Parando..." : (std::string(KTUI_Icons::SquareX) + " Cancelar");
+                    std::string cLbl = cancelling ? "Parando" : (std::string(KTUI_Icons::SquareX) + " Cancelar");
                     if (ctx.Button(cLbl, 105, 32, ctx.style.danger, ctx.style.buttonHover)) {
                         state.cancelRequested.store(true);
-                        state.AppendLog("[!] Cancelamento solicitado...");
+                        state.AppendLog("[!] Cancelamento solicitado");
                     }
                 }
             } else {
@@ -88,7 +88,7 @@ public:
         if (hit2 == 1) ctx.OpenPopup("modal_pack_rpa");
 
         ctx.SeparatorText("MANUTENÇÃO");
-        std::string delBtn = std::string(KTUI_Icons::Trash2) + "  Deletar Arquivos por Categoria";
+        std::string delBtn = std::string(KTUI_Icons::Trash2) + " Deletar Arquivos por Categoria";
         if (ctx.Button(delBtn, -1, 44, ctx.style.danger, ctx.style.buttonHover)) {
             ctx.OpenPopup("modal_delete");
         }
@@ -105,7 +105,7 @@ public:
         if (hit1 == 0) ctx.OpenPopup("modal_webp");
         if (hit1 == 1 && onLaunchTask) onLaunchTask(TaskType::RestaurarWebP);
 
-        std::string optBtn = std::string(KTUI_Icons::Zap) + "  Otimizar PNG / JPG";
+        std::string optBtn = std::string(KTUI_Icons::Zap) + " Otimizar PNG / JPG";
         if (ctx.Button(optBtn, -1, 42) && onLaunchTask) onLaunchTask(TaskType::OtimizarImagens);
 
         ctx.SeparatorText("ÁUDIO & VÍDEO");
@@ -150,7 +150,7 @@ public:
                 fs::path lim = fs::weakly_canonical(state.rootLimit, ec);
                 fs::path cur = fs::weakly_canonical(state.browseTempDir, ec);
                 if (cur != lim && cur.has_parent_path()) {
-                    std::string backLbl = std::string(KTUI_Icons::ChevronLeft) + "  Voltar (..)";
+                    std::string backLbl = std::string(KTUI_Icons::ChevronLeft) + "  Voltar";
                     if (ctx.SelectableRow(backLbl, "", false, 40)) state.browseTempDir = cur.parent_path();
                 }
                 std::vector<fs::path> dirs;
@@ -203,7 +203,7 @@ public:
             ctx.TextColored(ctx.style.danger, "LIMPEZA POR CATEGORIA", true);
             ctx.Separator();
             std::vector<std::string> cats = {
-                "RPY (.rpy)", "RPYC (.rpyc)", "Áudios (.mp3/.wav...)", "Vídeos (.mp4/.mkv...)"
+                "RPY (.rpy)", "RPYC (.rpyc)", "Áudios (.mp3/.wav)", "Vídeos (.mp4/.mkv)"
             };
             for (int i = 0; i < static_cast<int>(cats.size()); ++i) {
                 auto idScope = ctx.ID(i);

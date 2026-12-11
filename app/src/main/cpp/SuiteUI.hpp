@@ -11,13 +11,17 @@ class SuiteApp {
 public:
     SuiteState state;
     int activeTab = 0;
+    bool sideMenuOpen = false;
     std::function<void(TaskType)> onLaunchTask;
 
     void RenderHeader(KTUI::Context& ctx) {
         if (auto p = ctx.Panel()) {
             std::string title = std::string(KTUI_Icons::Gamepad) + "  Worick B. Ren'Py Suite";
             ctx.TextColored(ctx.style.accent, title, true);
-            ctx.SameLineRight(115).ThemeSwitcherButton(115, 32);
+            ctx.SameLineRight(42);
+            if (ctx.Button(std::string(KTUI_Icons::Menu), 42, 32, ctx.style.secondaryBtn, ctx.style.secondaryBtnHover)) {
+                sideMenuOpen = !sideMenuOpen;
+            }
 
             std::string loc = std::string(KTUI_Icons::Folder) + "  " + state.GetDisplayLocation();
             ctx.AlignText().TextColored(ctx.style.text, loc, true);
@@ -172,8 +176,12 @@ public:
                 std::string(KTUI_Icons::SquareX) + " Cancelar"
             };
             int hit = ctx.ButtonRow(actions, 38);
-            if (hit == 0) { state.currentDir = state.browseTempDir; state.EnsureValidDirectory(); ctx.CloseCurrentPopup(); }
-            else if (hit == 1) ctx.CloseCurrentPopup();
+            if (hit == 0) {
+                state.currentDir = state.browseTempDir;
+                state.EnsureValidDirectory();
+                if (state.onSaveConfig) state.onSaveConfig();
+                ctx.CloseCurrentPopup();
+            } else if (hit == 1) ctx.CloseCurrentPopup();
         }
     }
 
@@ -232,11 +240,31 @@ public:
                 if (hit == 0) {
                     if (state.onRequestStoragePermission) state.onRequestStoragePermission();
                 } else if (hit == 1) {
-                    state.needsStoragePermission = false;
-                    ctx.CloseCurrentPopup();
-                }
+                state.needsStoragePermission = false;
+                ctx.CloseCurrentPopup();
             }
         }
+        if (auto m = ctx.Modal("modal_licenses", 345, 355)) {
+            std::string hdr = std::string(KTUI_Icons::Info) + "  LICENÇAS & SOBRE (v" + state.appVersion + ")";
+            ctx.TextColored(ctx.style.accent, hdr, true);
+            ctx.Separator();
+            if (auto c = ctx.Child("lic_list", -1, 225, true)) {
+                ctx.Text("Worick B. Ren'Py Suite", true);
+                ctx.TextSmall("Suíte nativa C++17 para otimização de jogos Ren'Py.", ctx.style.textDim);
+                ctx.Spacing(4);
+                ctx.KeyValue("FFmpeg 8.1", "GNU GPLv2+ (x264 / VP9 / Opus / MP3)", ctx.style.accent);
+                ctx.KeyValue("libvpx & libopus", "BSD 3-Clause License", ctx.style.text);
+                ctx.KeyValue("libmp3lame", "GNU LGPLv2+", ctx.style.text);
+                ctx.KeyValue("libwebp & libjpeg", "BSD / IJG / Zlib License", ctx.style.text);
+                ctx.KeyValue("libimagequant", "GNU GPLv3+", ctx.style.text);
+                ctx.KeyValue("KiraThorneUI", "Worick B.", ctx.style.accent);
+                ctx.KeyValue("NanoVG", "Zlib", ctx.style.accent);
+                ctx.KeyValue("Lucide Icons", "ISC / MIT License", ctx.style.text);
+            }
+            ctx.Spacing(4);
+            if (ctx.Button("Fechar", -1, 38)) ctx.CloseCurrentPopup();
+        }
+      }
     }
 
     void Render(KTUI::Context& ctx) {
@@ -256,6 +284,59 @@ public:
         RenderFolderModal(ctx);
         if (state.needsStoragePermission) ctx.OpenPopup("modal_perm");
         RenderModals(ctx);
+        RenderSideMenu(ctx);
+    }
+
+    void RenderSideMenu(KTUI::Context& ctx) {
+        if (auto drawer = ctx.SideMenu("suite_drawer", sideMenuOpen, 285)) {
+            std::string hdr = std::string(KTUI_Icons::Settings) + "  Configurações";
+            ctx.TextTitle(hdr, ctx.style.accent);
+            ctx.SameLineRight(36);
+            if (ctx.Button(std::string(KTUI_Icons::X), 36, 30, ctx.style.secondaryBtn, ctx.style.secondaryBtnHover)) {
+                sideMenuOpen = false;
+            }
+            ctx.Separator();
+
+            ctx.SeparatorText("APARÊNCIA");
+            ctx.AlignText().Text("Tema", false);
+            ctx.SameLineRight(125);
+            if (ctx.ThemeSwitcherButton(125, 32) && state.onSaveConfig) state.onSaveConfig();
+
+            if (ctx.ToggleSwitch("Animação de Fundo", ctx.style.enableBackdropAnim)) {
+                if (state.onSaveConfig) state.onSaveConfig();
+                ctx.RequestRedraw(true);
+            }
+
+            ctx.SeparatorText("SISTEMA & PROJETO");
+            std::string permSub = state.needsStoragePermission ? "Pendente" : "Concedida";
+            std::string permLbl = std::string(KTUI_Icons::Folder) + " Permissão de Arquivos";
+            if (ctx.SelectableRow(permLbl, permSub, !state.needsStoragePermission, 40)) {
+                if (state.onRequestStoragePermission) state.onRequestStoragePermission();
+            }
+
+            std::string updLbl = std::string(KTUI_Icons::RefreshCw) + (state.checkingUpdate ? " Verificando" : " Verificar Atualização");
+            if (ctx.SelectableRow(updLbl, state.updateStatusText, state.updateAvailable, 40) && !state.checkingUpdate) {
+                if (state.updateAvailable) {
+                    if (state.onOpenUrl) state.onOpenUrl(state.latestReleaseUrl);
+                } else {
+                    state.checkingUpdate = true;
+                    state.updateStatusText = "Buscando";
+                    if (state.onCheckUpdate) state.onCheckUpdate(state.appVersion);
+                }
+            }
+
+            std::string ghLbl = std::string(KTUI_Icons::ExternalLink) + " Repositório GitHub";
+            if (ctx.SelectableRow(ghLbl, "worick-b", false, 40)) {
+                if (state.onOpenUrl) state.onOpenUrl("https://github.com/worick-b/Renpy-Suite");
+            }
+
+            ctx.SeparatorText("SOBRE");
+            std::string licLbl = std::string(KTUI_Icons::Info) + " Licenças & Créditos FOSS";
+            if (ctx.SelectableRow(licLbl, "v" + state.appVersion, false, 40)) {
+                sideMenuOpen = false;
+                ctx.OpenPopup("modal_licenses");
+            }
+        }
     }
 };
 

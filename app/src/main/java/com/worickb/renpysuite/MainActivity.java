@@ -152,7 +152,10 @@ public class MainActivity extends Activity {
         new Thread(() -> {
             HttpURLConnection conn = null;
             try {
-                URL url = new URL("https://github.com");
+                String apiBase = "https://github.com";
+                String webBase = "https://github.com";
+                URL url = new URL(apiBase + "/worick-b/Renpy-Suite/releases/latest");
+
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setRequestProperty("Accept", "application/vnd.github+json");
@@ -169,7 +172,7 @@ public class MainActivity extends Activity {
                     String json = sb.toString();
                     String tag = extractJsonField(json, "tag_name");
                     String htmlUrl = extractJsonField(json, "html_url");
-                    if (htmlUrl.isEmpty()) htmlUrl = "https://github.com";
+                    if (htmlUrl.isEmpty()) htmlUrl = webBase + "/worick-b/Renpy-Suite/releases";
 
                     String cleanRemote = tag.replaceFirst("^[vV]", "").trim();
                     String cleanLocal = currentVersion.replaceFirst("^[vV]", "").trim();

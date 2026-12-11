@@ -79,3 +79,67 @@ static bool InitDisplay(EngineContext& eng) {
     eng.initialized = true;
     return true;
 }
+
+static void TermDisplay(EngineContext& eng) {
+    if (eng.display != EGL_NO_DISPLAY) {
+        eglMakeCurrent(eng.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+        if (eng.initialized) {
+            eng.ui.Shutdown();
+            if (eng.vg) { nvgDeleteGLES3(eng.vg); eng.vg = nullptr; }
+            eng.initialized = false;
+        }
+        if (eng.context != EGL_NO_CONTEXT) eglDestroyContext(eng.display, eng.context);
+        if (eng.surface != EGL_NO_SURFACE) eglDestroySurface(eng.display, eng.surface);
+        eglTerminate(eng.display);
+    }
+    eng.display = EGL_NO_DISPLAY;
+    eng.context = EGL_NO_CONTEXT;
+    eng.surface = EGL_NO_SURFACE;
+}
+
+static void HandleAppCmd(android_app* app, int32_t cmd) {
+    auto* eng = static_cast<EngineContext*>(app->userData);
+    if (!eng) return;
+    if (cmd == APP_CMD_INIT_WINDOW && eng->app->window != nullptr) InitDisplay(*eng);
+    else if (cmd == APP_CMD_TERM_WINDOW) TermDisplay(*eng);
+    else if (cmd == APP_CMD_WINDOW_RESIZED && eng->initialized) {
+        eglQuerySurface(eng.display, eng.surface, EGL_WIDTH, &eng.width);
+        eglQuerySurface(eng.display, eng.surface, EGL_HEIGHT, &eng.height);
+    }
+}
+
+void android_main(android_app* state) {
+    EngineContext eng;
+    eng.app = state;
+    state->userData = &eng;
+    state->onAppCmd = HandleAppCmd;
+    state->onInputEvent = HandleInputEvent;
+
+    while (true) {
+        int events = 0;
+        android_poll_source* source = nullptr;
+        int timeoutMs = eng.initialized ? 16 : -1;
+
+        while (ALooper_pollOnce(timeoutMs, nullptr, &events, reinterpret_cast<void**>(&source)) >= 0) {
+            if (source != nullptr) source->process(state, source);
+            if (state->destroyRequested != 0) { TermDisplay(eng); return; }
+            timeoutMs = 0;
+        }
+
+        bool busy = eng.suite.app.state.isBusy.load();
+        if (busy != eng.wakeLockActive) {
+            eng.wakeLockActive = busy;
+            ANativeActivity_setWindowFlags(state->activity, busy ? AWINDOW_FLAG_KEEP_SCREEN_ON : 0, busy ? 0 : AWINDOW_FLAG_KEEP_SCREEN_ON);
+        }
+
+        if (eng.initialized && eng.display != EGL_NO_DISPLAY) {
+            eglQuerySurface(eng.display, eng.surface, EGL_WIDTH, &eng.width);
+            eglQuerySurface(eng.display, eng.surface, EGL_HEIGHT, &eng.height);
+            eng.ui.BeginFrame(eng.width, eng.height);
+            eng.suite.app.Render(eng.ui);
+            eng.ui.EndFrame();
+            eglSwapBuffers(eng.display, eng.surface);
+        }
+    }
+}
+

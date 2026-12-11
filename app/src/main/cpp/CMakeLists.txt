@@ -8,7 +8,6 @@ add_compile_options(-Os -pipe -DNDEBUG -fno-math-errno -fno-trapping-math -ffunc
 set(ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../..")
 set(TP_DIR "${ROOT_DIR}/third_party")
 set(FF_DIR "${TP_DIR}/ffmpeg_sdk/${ANDROID_ABI}")
-set(NATIVE_APP_GLUE_DIR "${ANDROID_NDK}/sources/android/native_app_glue")
 
 set(WEBP_BUILD_ANIM_UTILS OFF CACHE BOOL "" FORCE)
 set(WEBP_BUILD_CWEBP OFF CACHE BOOL "" FORCE)
@@ -26,9 +25,6 @@ list(FILTER LIQ_SRCS EXCLUDE REGEX ".*example.*")
 add_library(imagequant STATIC ${LIQ_SRCS})
 target_include_directories(imagequant PUBLIC "${TP_DIR}/libimagequant")
 
-add_library(native_app_glue STATIC "${NATIVE_APP_GLUE_DIR}/android_native_app_glue.c")
-target_include_directories(native_app_glue PUBLIC "${NATIVE_APP_GLUE_DIR}")
-
 add_library(renpy_suite SHARED main.cpp "${TP_DIR}/nanovg/nanovg.c")
 target_compile_options(renpy_suite PRIVATE
     -Wall -Wextra -Wno-unused-function -Wno-attributes -Wno-cast-function-type -Wno-ignored-qualifiers
@@ -44,10 +40,10 @@ target_include_directories(renpy_suite PRIVATE
     "${TP_DIR}/libjpeg-turbo/build_${ANDROID_ABI}"
 )
 target_compile_definitions(renpy_suite PRIVATE NANOVG_GLES3_IMPLEMENTATION)
-set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate -Wl,-Bsymbolic -Wl,--gc-sections -Wl,--strip-all -Wl,-z,max-page-size=16384")
+set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,-Bsymbolic -Wl,--gc-sections -Wl,--strip-all -Wl,-z,max-page-size=16384")
 
 target_link_libraries(renpy_suite
-    native_app_glue android log EGL GLESv3 z m webp imagequant
+    android log EGL GLESv3 z m webp imagequant
     "${TP_DIR}/libjpeg-turbo/build_${ANDROID_ABI}/libjpeg.a"
     "${FF_DIR}/lib/libavfilter.so"
     "${FF_DIR}/lib/libavformat.so"
@@ -56,3 +52,4 @@ target_link_libraries(renpy_suite
     "${FF_DIR}/lib/libswresample.so"
     "${FF_DIR}/lib/libavutil.so"
 )
+

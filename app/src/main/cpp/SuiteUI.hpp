@@ -203,7 +203,7 @@ public:
             ctx.TextColored(ctx.style.danger, "LIMPEZA POR CATEGORIA", true);
             ctx.Separator();
             std::vector<std::string> cats = {
-                "RPY", "RPYC", "Áudios", "Vídeos"
+                "RPY", "RPYC", "Áudios", "Vídeos", "Imagens"
             };
             for (int i = 0; i < static_cast<int>(cats.size()); ++i) {
                 auto idScope = ctx.ID(i);

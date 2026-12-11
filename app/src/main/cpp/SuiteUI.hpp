@@ -13,7 +13,7 @@ public:
     int activeTab = 0;
     std::function<void(TaskType)> onLaunchTask;
 
-    void RenderHeader(ShawarmaUI::Context& ctx) {
+    void RenderHeader(KTUI::Context& ctx) {
         if (auto p = ctx.Panel()) {
             std::string title = std::string(KTUI_Icons::Gamepad) + "  SHAWARMA SUITE";
             ctx.TextColored(ctx.style.accent, title, true);
@@ -32,7 +32,7 @@ public:
         }
     }
 
-    void RenderProgress(ShawarmaUI::Context& ctx) {
+    void RenderProgress(KTUI::Context& ctx) {
         bool busy = state.isBusy.load();
         int cur = state.progressCurrent.load();
         int tot = state.progressTotal.load();
@@ -67,7 +67,7 @@ public:
         }
     }
 
-    void RenderTabArquivos(ShawarmaUI::Context& ctx) {
+    void RenderTabArquivos(KTUI::Context& ctx) {
         auto dis = ctx.Disabled(state.isBusy.load());
         ctx.SeparatorText("SCRIPTS & PROJETO");
         std::vector<std::string> r1 = {
@@ -94,7 +94,7 @@ public:
         }
     }
 
-    void RenderTabMidia(ShawarmaUI::Context& ctx) {
+    void RenderTabMidia(KTUI::Context& ctx) {
         auto dis = ctx.Disabled(state.isBusy.load());
         ctx.SeparatorText("IMAGENS (WEBP / PNG / JPG)");
         std::vector<std::string> r1 = {
@@ -120,7 +120,7 @@ public:
         if (hit2 == 1 && onLaunchTask) onLaunchTask(TaskType::ConverterVideos);
     }
 
-    void RenderTabConsole(ShawarmaUI::Context& ctx) {
+    void RenderTabConsole(KTUI::Context& ctx) {
         ctx.KeyValue("Caminho Ativo", state.currentDir.string(), ctx.style.accent);
         std::string logs = state.GetLogSnapshot();
         int logH = std::max(180, ctx.GetLogicalHeight() - 310);
@@ -132,7 +132,7 @@ public:
         }
     }
 
-    void RenderFolderModal(ShawarmaUI::Context& ctx) {
+    void RenderFolderModal(KTUI::Context& ctx) {
         int modalH = std::max(340, ctx.GetLogicalHeight() - 140);
         if (auto m = ctx.Modal("modal_folder", 360, modalH)) {
             std::string hdr = std::string(KTUI_Icons::Folder) + "  " + state.browseTempDir.filename().string();
@@ -164,7 +164,7 @@ public:
             }
             std::vector<std::string> actions = {
                 std::string(KTUI_Icons::CheckCircle) + " Definir",
-                std::string(KTUI_Icons::XSquare) + " Cancelar"
+                std::string(KTUI_Icons::SquareX) + " Cancelar"
             };
             int hit = ctx.ButtonRow(actions, 38);
             if (hit == 0) {
@@ -175,7 +175,7 @@ public:
         }
     }
 
-    void RenderModals(ShawarmaUI::Context& ctx) {
+    void RenderModals(KTUI::Context& ctx) {
         if (auto m = ctx.Modal("modal_webp", 330, 175)) {
             ctx.TextColored(ctx.style.accent, "CONVERTER PARA WEBP", true);
             ctx.Separator();
@@ -209,7 +209,7 @@ public:
         }
     }
 
-    void Render(ShawarmaUI::Context& ctx) {
+    void Render(KTUI::Context& ctx) {
         RenderHeader(ctx);
         RenderProgress(ctx);
 

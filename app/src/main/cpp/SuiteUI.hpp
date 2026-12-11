@@ -12,15 +12,17 @@ public:
     SuiteState state;
     int activeTab = 0;
     bool sideMenuOpen = false;
+    bool menuOpenedThisFrame = false;
     std::function<void(TaskType)> onLaunchTask;
 
     void RenderHeader(KTUI::Context& ctx) {
         if (auto p = ctx.Panel()) {
             std::string title = std::string(KTUI_Icons::Gamepad) + "  Worick B. Ren'Py Suite";
             ctx.AlignText().TextColored(ctx.style.accent, title, true);
-            ctx.SameLineRight(46);
-            if (ctx.Button(std::string(KTUI_Icons::Menu), 46, 34, ctx.style.secondaryBtn, ctx.style.secondaryBtnHover)) {
+            ctx.SameLineRight(48);
+            if (ctx.Button(std::string(KTUI_Icons::Menu), 48, 34, ctx.style.secondaryBtn, ctx.style.secondaryBtnHover)) {
                 sideMenuOpen = !sideMenuOpen;
+                menuOpenedThisFrame = sideMenuOpen;
             }
 
             std::string loc = std::string(KTUI_Icons::Folder) + "  " + state.GetDisplayLocation();
@@ -207,7 +209,7 @@ public:
             if (hit == 0) { ctx.CloseCurrentPopup(); if (onLaunchTask) onLaunchTask(TaskType::CompactarRpa); }
             else if (hit == 1) ctx.CloseCurrentPopup();
         }
-        if (auto m = ctx.Modal("modal_delete", 340, 325)) {
+        if (auto m = ctx.Modal("modal_delete", 340, 365)) {
             ctx.TextColored(ctx.style.danger, "LIMPEZA POR CATEGORIA", true);
             ctx.Separator();
             std::vector<std::string> cats = {
@@ -240,15 +242,16 @@ public:
                 if (hit == 0) {
                     if (state.onRequestStoragePermission) state.onRequestStoragePermission();
                 } else if (hit == 1) {
-                state.needsStoragePermission = false;
-                ctx.CloseCurrentPopup();
+                    state.needsStoragePermission = false;
+                    ctx.CloseCurrentPopup();
+                }
             }
         }
-        if (auto m = ctx.Modal("modal_licenses", 345, 355)) {
+        if (auto m = ctx.Modal("modal_licenses", 345, 365)) {
             std::string hdr = std::string(KTUI_Icons::Info) + "  LICENÇAS & SOBRE (v" + state.appVersion + ")";
             ctx.TextColored(ctx.style.accent, hdr, true);
             ctx.Separator();
-            if (auto c = ctx.Child("lic_list", -1, 225, true)) {
+            if (auto c = ctx.Child("lic_list", -1, 235, true)) {
                 ctx.Text("Worick B. Ren'Py Suite", true);
                 ctx.TextSmall("Suíte nativa C++17 para otimização de jogos Ren'Py.", ctx.style.textDim);
                 ctx.Spacing(4);
@@ -264,7 +267,6 @@ public:
             ctx.Spacing(4);
             if (ctx.Button("Fechar", -1, 38)) ctx.CloseCurrentPopup();
         }
-      }
     }
 
     void Render(KTUI::Context& ctx) {
@@ -283,13 +285,22 @@ public:
         }
         RenderFolderModal(ctx);
         if (state.needsStoragePermission) ctx.OpenPopup("modal_perm");
-        RenderSideMenu(ctx);
         RenderModals(ctx);
+        RenderSideMenu(ctx);
+        menuOpenedThisFrame = false;
     }
 
     void RenderSideMenu(KTUI::Context& ctx) {
-        if (!sideMenuOpen) return;
-        if (auto drawer = ctx.SideMenu("suite_drawer", sideMenuOpen, 285)) {
+        if (!sideMenuOpen && !menuOpenedThisFrame) {
+            ctx.SideMenu("suite_drawer", sideMenuOpen, 285);
+            return;
+        }
+        bool drawerState = true;
+        if (auto drawer = ctx.SideMenu("suite_drawer", drawerState, 285)) {
+            if (!menuOpenedThisFrame && !drawerState) {
+                sideMenuOpen = false;
+                return;
+            }
             std::string hdr = std::string(KTUI_Icons::Settings) + "  Configurações";
             ctx.TextTitle(hdr, ctx.style.accent);
             ctx.SameLineRight(36);

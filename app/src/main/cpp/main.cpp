@@ -2,214 +2,179 @@
 #include "stb_image_write.h"
 #undef STB_IMAGE_WRITE_IMPLEMENTATION
 
-#include "SuiteDispatcher.hpp"
+#include <jni.h>
+#include <GLES3/gl3.h>
+#include "nanovg.h"
+#define NANOVG_GLES3_IMPLEMENTATION
 #include "nanovg_gl.h"
-#include <EGL/egl.h>
-#include <android/configuration.h>
-#include <android/window.h>
-#include <android_native_app_glue.h>
-#include <array>
+#include "SuiteDispatcher.hpp"
 
-struct EngineContext {
-    android_app* app = nullptr;
-    EGLDisplay display = EGL_NO_DISPLAY;
-    EGLSurface surface = EGL_NO_SURFACE;
-    EGLContext context = EGL_NO_CONTEXT;
-    NVGcontext* vg = nullptr;
-    KTUI::Context ui;
-    WorickBSuite::SuiteController suite;
-    int width = 0;
-    int height = 0;
-    bool initialized = false;
-    bool wakeLockActive = false;
+namespace {
+
+enum class TouchAction : jint {
+    Down = 0,
+    Up   = 1,
+    Move = 2
 };
 
-static int32_t HandleInputEvent(android_app* app, AInputEvent* event) {
-    auto* eng = static_cast<EngineContext*>(app->userData);
-    if (!eng || !eng->initialized) return 0;
+struct EngineState {
+    NVGcontext* vg = nullptr;
+    KTUI::Context ui{};
+    WorickBSuite::SuiteController suite{};
+    JavaVM* jvm = nullptr;
+    jobject activityObj = nullptr;
+    jmethodID midRequestRender = nullptr;
+    jmethodID midHasPerm = nullptr;
+    jmethodID midOpenPerm = nullptr;
+    jmethodID midCopyClipboard = nullptr;
+    int width = 0;
+    int height = 0;
+};
 
-    if (AInputEvent_getType(event) == AINPUT_EVENT_TYPE_MOTION) {
-        int32_t action = AMotionEvent_getAction(event) & AMOTION_EVENT_ACTION_MASK;
-        int x = static_cast<int>(AMotionEvent_getX(event, 0));
-        int y = static_cast<int>(AMotionEvent_getY(event, 0));
+EngineState g_eng{};
 
-        if (action == AMOTION_EVENT_ACTION_DOWN) { eng->ui.OnTouchDown(x, y); return 1; }
-        if (action == AMOTION_EVENT_ACTION_MOVE) { eng->ui.OnTouchMove(x, y); return 1; }
-        if (action == AMOTION_EVENT_ACTION_UP || action == AMOTION_EVENT_ACTION_CANCEL) {
-            eng->ui.OnTouchUp(x, y);
-            return 1;
-        }
+template <typename Fn>
+void WithJNIEnv(Fn&& fn) {
+    if (!g_eng.jvm || !g_eng.activityObj) return;
+    JNIEnv* env = nullptr;
+    bool attached = false;
+    void* rawEnv = nullptr;
+
+    if (g_eng.jvm->GetEnv(&rawEnv, JNI_VERSION_1_6) != JNI_OK) {
+        if (g_eng.jvm->AttachCurrentThread(&env, nullptr) != JNI_OK) return;
+        attached = true;
+    } else {
+        env = static_cast<JNIEnv*>(rawEnv);
     }
-    return 0;
+
+    if (env) {
+        fn(env);
+        if (env->ExceptionCheck()) env->ExceptionClear();
+    }
+    if (attached) g_eng.jvm->DetachCurrentThread();
 }
 
-static bool CheckStoragePermJni(ANativeActivity* act) {
-    if (!act || !act->vm) return true;
-    JNIEnv* env = nullptr; bool att = false;
-    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return true;
-        att = true;
-    }
-    jclass cls = env->GetObjectClass(act->clazz);
-    jmethodID mid = env->GetMethodID(cls, "hasStoragePermission", "()Z");
-    jboolean ok = mid ? env->CallBooleanMethod(act->clazz, mid) : JNI_TRUE;
-    env->DeleteLocalRef(cls);
-    if (att) act->vm->DetachCurrentThread();
-    return ok == JNI_TRUE;
-}
-
-static void OpenStoragePermJni(ANativeActivity* act) {
-    if (!act || !act->vm) return;
-    JNIEnv* env = nullptr; bool att = false;
-    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return;
-        att = true;
-    }
-    jclass cls = env->GetObjectClass(act->clazz);
-    jmethodID mid = env->GetMethodID(cls, "openStoragePermission", "()V");
-    if (mid) env->CallVoidMethod(act->clazz, mid);
-    env->DeleteLocalRef(cls);
-    if (att) act->vm->DetachCurrentThread();
-}
-
-static void CopyClipboardJni(ANativeActivity* act, const std::string& text) {
-    if (!act || !act->vm) return;
-    JNIEnv* env = nullptr; bool att = false;
-    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return;
-        att = true;
-    }
-    jclass cls = env->GetObjectClass(act->clazz);
-    jmethodID mid = env->GetMethodID(cls, "copyToClipboard", "(Ljava/lang/String;)V");
-    jstring jTxt = env->NewStringUTF(text.c_str());
-    if (mid && jTxt) env->CallVoidMethod(act->clazz, mid, jTxt);
-    if (jTxt) env->DeleteLocalRef(jTxt);
-    env->DeleteLocalRef(cls);
-    if (att) act->vm->DetachCurrentThread();
-}
-
-static void UpdateSafeAreaFromJni(EngineContext& eng) {
-    ANativeActivity* act = eng.app ? eng.app->activity : nullptr;
-    if (!act || !act->vm) return;
-    JNIEnv* env = nullptr; bool att = false;
-    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return;
-        att = true;
-    }
-    jclass cls = env->GetObjectClass(act->clazz);
-    jmethodID midTop = env->GetMethodID(cls, "getTopInsetPx", "()I");
-    jmethodID midBot = env->GetMethodID(cls, "getBottomInsetPx", "()I");
-    int topPx = midTop ? env->CallIntMethod(act->clazz, midTop) : 0;
-    int botPx = midBot ? env->CallIntMethod(act->clazz, midBot) : 0;
-    env->DeleteLocalRef(cls);
-    if (att) act->vm->DetachCurrentThread();
-    eng.ui.SetSafeAreaInsets(topPx, botPx);
-}
-
-static bool InitDisplay(EngineContext& eng) {
-    const std::array<EGLint, 15> attribs = {
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
-        EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-        EGL_BLUE_SIZE, 8, EGL_GREEN_SIZE, 8, EGL_RED_SIZE, 8,
-        EGL_ALPHA_SIZE, 8, EGL_STENCIL_SIZE, 8, EGL_NONE
-    };
-    const std::array<EGLint, 3> ctxAttribs = { EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE };
-
-    eng.display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    eglInitialize(eng.display, nullptr, nullptr);
-
-    EGLConfig config = nullptr;
-    EGLint numConfigs = 0;
-    eglChooseConfig(eng.display, attribs.data(), &config, 1, &numConfigs);
-
-    eng.surface = eglCreateWindowSurface(eng.display, config, eng.app->window, nullptr);
-    eng.context = eglCreateContext(eng.display, config, EGL_NO_CONTEXT, ctxAttribs.data());
-    if (eglMakeCurrent(eng.display, eng.surface, eng.surface, eng.context) == EGL_FALSE) return false;
-
-    eglQuerySurface(eng.display, eng.surface, EGL_WIDTH, &eng.width);
-    eglQuerySurface(eng.display, eng.surface, EGL_HEIGHT, &eng.height);
-
-    AConfiguration* cfg = AConfiguration_new();
-    AConfiguration_fromAssetManager(cfg, eng.app->activity->assetManager);
-    float density = static_cast<float>(AConfiguration_getDensity(cfg)) / 160.0f;
-    AConfiguration_delete(cfg);
-
-    eng.vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
-    eng.ui.ApplyTheme(KTUI::Theme::SilverFang);
-    UpdateSafeAreaFromJni(eng);
-    eng.ui.InitGLES3(eng.vg, density);
-    eng.suite.app.state.needsStoragePermission = !CheckStoragePermJni(eng.app->activity);
-    eng.suite.app.state.onRequestStoragePermission = [act = eng.app->activity]() { OpenStoragePermJni(act); };
-    eng.suite.app.state.onCopyClipboard = [act = eng.app->activity](const std::string& t) { CopyClipboardJni(act, t); };
-    eng.suite.Init(eng.ui);
-    eng.initialized = true;
-    return true;
-}
-
-static void TermDisplay(EngineContext& eng) {
-    if (eng.display != EGL_NO_DISPLAY) {
-        eglMakeCurrent(eng.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-        if (eng.initialized) {
-            eng.ui.Shutdown();
-            if (eng.vg) { nvgDeleteGLES3(eng.vg); eng.vg = nullptr; }
-            eng.initialized = false;
-        }
-        if (eng.context != EGL_NO_CONTEXT) eglDestroyContext(eng.display, eng.context);
-        if (eng.surface != EGL_NO_SURFACE) eglDestroySurface(eng.display, eng.surface);
-        eglTerminate(eng.display);
-    }
-    eng.display = EGL_NO_DISPLAY;
-    eng.context = EGL_NO_CONTEXT;
-    eng.surface = EGL_NO_SURFACE;
-}
-
-static void HandleAppCmd(android_app* app, int32_t cmd) {
-    auto* eng = static_cast<EngineContext*>(app->userData);
-    if (!eng) return;
-    if (cmd == APP_CMD_INIT_WINDOW && eng->app->window != nullptr) InitDisplay(*eng);
-    else if (cmd == APP_CMD_TERM_WINDOW) TermDisplay(*eng);
-    else if (cmd == APP_CMD_RESUME && eng->initialized) {
-        eng->suite.app.state.needsStoragePermission = !CheckStoragePermJni(app->activity);
-    }
-    else if (cmd == APP_CMD_WINDOW_RESIZED && eng->initialized) {
-        eglQuerySurface(eng->display, eng->surface, EGL_WIDTH, &eng->width);
-        eglQuerySurface(eng->display, eng->surface, EGL_HEIGHT, &eng->height);
-        UpdateSafeAreaFromJni(*eng);
+void OnRequestRedrawJNI() {
+    if (g_eng.midRequestRender) {
+        WithJNIEnv([](JNIEnv* env) { env->CallVoidMethod(g_eng.activityObj, g_eng.midRequestRender); });
     }
 }
 
-void android_main(android_app* state) {
-    EngineContext eng;
-    eng.app = state;
-    state->userData = &eng;
-    state->onAppCmd = HandleAppCmd;
-    state->onInputEvent = HandleInputEvent;
+bool CheckStoragePermJNI() {
+    bool ok = true;
+    if (g_eng.midHasPerm) {
+        WithJNIEnv([&](JNIEnv* env) {
+            ok = (env->CallBooleanMethod(g_eng.activityObj, g_eng.midHasPerm) == JNI_TRUE);
+        });
+    }
+    return ok;
+}
 
-    while (true) {
-        int events = 0;
-        android_poll_source* source = nullptr;
-        int timeoutMs = eng.initialized ? 16 : -1;
-
-        while (ALooper_pollOnce(timeoutMs, nullptr, &events, reinterpret_cast<void**>(&source)) >= 0) {
-            if (source != nullptr) source->process(state, source);
-            if (state->destroyRequested != 0) { TermDisplay(eng); return; }
-            timeoutMs = 0;
-        }
-
-        bool busy = eng.suite.app.state.isBusy.load();
-        if (busy != eng.wakeLockActive) {
-            eng.wakeLockActive = busy;
-            ANativeActivity_setWindowFlags(state->activity, busy ? AWINDOW_FLAG_KEEP_SCREEN_ON : 0, busy ? 0 : AWINDOW_FLAG_KEEP_SCREEN_ON);
-        }
-
-        if (eng.initialized && eng.display != EGL_NO_DISPLAY) {
-            eglQuerySurface(eng.display, eng.surface, EGL_WIDTH, &eng.width);
-            eglQuerySurface(eng.display, eng.surface, EGL_HEIGHT, &eng.height);
-            eng.ui.BeginFrame(eng.width, eng.height);
-            eng.suite.app.Render(eng.ui);
-            eng.ui.EndFrame();
-            eglSwapBuffers(eng.display, eng.surface);
-        }
+void OpenStoragePermJNI() {
+    if (g_eng.midOpenPerm) {
+        WithJNIEnv([](JNIEnv* env) { env->CallVoidMethod(g_eng.activityObj, g_eng.midOpenPerm); });
     }
 }
+
+void CopyClipboardJNI(const std::string& text) {
+    if (g_eng.midCopyClipboard) {
+        WithJNIEnv([&](JNIEnv* env) {
+            jstring jStr = env->NewStringUTF(text.c_str());
+            if (jStr) {
+                env->CallVoidMethod(g_eng.activityObj, g_eng.midCopyClipboard, jStr);
+                env->DeleteLocalRef(jStr);
+            }
+        });
+    }
+}
+
+void ReleaseNativeResources(JNIEnv* env) {
+    if (g_eng.vg) {
+        nvgDeleteGLES3(g_eng.vg);
+        g_eng.vg = nullptr;
+    }
+    if (env && g_eng.activityObj) {
+        env->DeleteGlobalRef(g_eng.activityObj);
+        g_eng.activityObj = nullptr;
+    }
+    g_eng.midRequestRender = nullptr;
+    g_eng.midHasPerm = nullptr;
+    g_eng.midOpenPerm = nullptr;
+    g_eng.midCopyClipboard = nullptr;
+}
+
+} // namespace
+
+extern "C" {
+
+JNIEXPORT void JNICALL
+Java_com_worickb_renpysuite_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jfloat density) {
+    if (!env || !thiz) return;
+    ReleaseNativeResources(env);
+
+    env->GetJavaVM(&g_eng.jvm);
+    g_eng.activityObj = env->NewGlobalRef(thiz);
+
+    if (jclass cls = env->GetObjectClass(thiz)) {
+        g_eng.midRequestRender = env->GetMethodID(cls, "requestRenderFromNative", "()V");
+        g_eng.midHasPerm       = env->GetMethodID(cls, "hasStoragePermission", "()Z");
+        g_eng.midOpenPerm      = env->GetMethodID(cls, "openStoragePermission", "()V");
+        g_eng.midCopyClipboard = env->GetMethodID(cls, "copyToClipboard", "(Ljava/lang/String;)V");
+        env->DeleteLocalRef(cls);
+        if (env->ExceptionCheck()) env->ExceptionClear();
+    }
+
+    g_eng.vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
+    g_eng.ui.ApplyTheme(KTUI::Theme::SilverFang);
+    g_eng.ui.InitGLES3(g_eng.vg, density);
+    g_eng.ui.onRequestRedraw = OnRequestRedrawJNI;
+
+    g_eng.suite.app.state.needsStoragePermission = !CheckStoragePermJNI();
+    g_eng.suite.app.state.onRequestStoragePermission = OpenStoragePermJNI;
+    g_eng.suite.app.state.onCopyClipboard = CopyClipboardJNI;
+    g_eng.suite.Init(g_eng.ui);
+}
+
+JNIEXPORT void JNICALL
+Java_com_worickb_renpysuite_MainActivity_nativeDestroy(JNIEnv* env, jobject) {
+    ReleaseNativeResources(env);
+}
+
+JNIEXPORT void JNICALL
+Java_com_worickb_renpysuite_MainActivity_nativeResize(JNIEnv*, jobject, jint w, jint h, jint topInset, jint bottomInset) {
+    g_eng.width = w;
+    g_eng.height = h;
+    g_eng.ui.SetSafeAreaInsets(topInset, bottomInset);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_worickb_renpysuite_MainActivity_nativeRender(JNIEnv*, jobject) {
+    if (g_eng.width <= 0 || g_eng.height <= 0 || !g_eng.vg) return 0;
+
+    if (g_eng.suite.app.state.needsStoragePermission && CheckStoragePermJNI()) {
+        g_eng.suite.app.state.needsStoragePermission = false;
+    }
+
+    g_eng.ui.BeginFrame(g_eng.width, g_eng.height);
+    if (g_eng.ui.safeAreaTop > 0) {
+        int topDp = static_cast<int>(static_cast<float>(g_eng.ui.safeAreaTop) / std::max(0.01f, g_eng.ui.dpiScale));
+        if (topDp > 0) g_eng.ui.Spacing(topDp);
+    }
+    g_eng.suite.app.Render(g_eng.ui);
+    g_eng.ui.EndFrame();
+
+    return g_eng.suite.app.state.isBusy.load() ? 16 : static_cast<jint>(g_eng.ui.GetNextFrameDelayMs());
+}
+
+JNIEXPORT void JNICALL
+Java_com_worickb_renpysuite_MainActivity_nativeTouch(JNIEnv*, jobject, jint action, jint x, jint y) {
+    switch (static_cast<TouchAction>(action)) {
+        case TouchAction::Down: g_eng.ui.OnTouchDown(x, y); break;
+        case TouchAction::Up:   g_eng.ui.OnTouchUp(x, y);   break;
+        case TouchAction::Move: g_eng.ui.OnTouchMove(x, y); break;
+        default: break;
+    }
+}
+
+} // extern "C"
 

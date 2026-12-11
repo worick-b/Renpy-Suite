@@ -24,7 +24,7 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Puxar KiraThorneUI, Imagens e FFmpeg FOSS
+      - name: Puxar KiraThorneUI, Imagens e FFmpeg FOSS SDK
         run: |
           sudo apt-get update && sudo apt-get install -y nasm unzip curl cmake ninja-build
           GH="https://github.com"
@@ -41,11 +41,10 @@ jobs:
           NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -n 1)}"
           FF_REL="$GH/worick-b/FFmpeg-Android-FOSS/releases/latest/download"
           for ABI in arm64-v8a armeabi-v7a; do
-            mkdir -p "app/src/main/jniLibs/$ABI"
-            curl -L "$FF_REL/FFmpeg-8.1-FOSS-$ABI.zip" -o "ff_$ABI.zip"
-            unzip -j "ff_$ABI.zip" "*.so" -d "app/src/main/jniLibs/$ABI/"
-            chmod +x "app/src/main/jniLibs/$ABI/"*.so
-            rm -f "ff_$ABI.zip"
+            mkdir -p "third_party/ffmpeg_sdk/$ABI"
+            curl -fL "$FF_REL/FFmpeg-8.1-FOSS-SDK-$ABI.zip" -o "ff_sdk_$ABI.zip"
+            unzip -q "ff_sdk_$ABI.zip" -d "third_party/ffmpeg_sdk/$ABI/"
+            rm -f "ff_sdk_$ABI.zip"
 
             cmake -S third_party/libjpeg-turbo -B "third_party/libjpeg-turbo/build_$ABI" -GNinja \
               -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \

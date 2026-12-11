@@ -9,7 +9,7 @@
 #include <unordered_map>
 #include <iomanip>
 
-namespace ShawarmaSuite {
+namespace WorickBSuite {
 
 struct RpaEntry {
     uint64_t offset = 0;
@@ -346,7 +346,7 @@ public:
     static void RunPackRpa(SuiteState& state) {
         state.activeTaskName = "Compactando RPA";
         const std::unordered_set<std::string> ignored = {
-            "script_version.txt", "shaders.txt", "build_info.json"
+            "script_version.txt", "shaders.txt", "build_info.json", "suite_historico.txt"
         };
         const std::vector<std::pair<std::string, std::unordered_set<std::string>>> rules = {
             {"audio.rpa",   {".opus", ".mp3", ".ogg", ".wav"}},
@@ -450,4 +450,4 @@ public:
     }
 };
 
-} // namespace ShawarmaSuite
+} // namespace WorickBSuite

@@ -211,19 +211,22 @@ public:
             else if (hit == 1) ctx.CloseCurrentPopup();
         }
         if (auto m = ctx.Modal("modal_perm", 340, 215)) {
-            std::string hdr = std::string(KTUI_Icons::ShieldAlert) + "  PERMISSÃO NECESSÁRIA";
-            ctx.TextColored(ctx.style.warning, hdr, true);
-            ctx.Separator();
-            ctx.TextWrapped("Para ler, extrair e otimizar arquivos de jogos no armazenamento, conceda acesso a todos os arquivos.");
-            ctx.Spacing(6);
-            std::vector<std::string> btns = { "Conceder Acesso", "Agora Não" };
-            int hit = ctx.ButtonRow(btns, 38);
-            if (hit == 0) {
+            if (!state.needsStoragePermission) {
                 ctx.CloseCurrentPopup();
-                if (state.onRequestStoragePermission) state.onRequestStoragePermission();
-            } else if (hit == 1) {
-                state.needsStoragePermission = false;
-                ctx.CloseCurrentPopup();
+            } else {
+                std::string hdr = std::string(KTUI_Icons::ShieldAlert) + "  PERMISSÃO NECESSÁRIA";
+                ctx.TextColored(ctx.style.warning, hdr, true);
+                ctx.Separator();
+                ctx.TextWrapped("Para ler, extrair e otimizar arquivos de jogos no armazenamento, conceda acesso a todos os arquivos.");
+                ctx.Spacing(6);
+                std::vector<std::string> btns = { "Conceder Acesso", "Agora Não" };
+                int hit = ctx.ButtonRow(btns, 38);
+                if (hit == 0) {
+                    if (state.onRequestStoragePermission) state.onRequestStoragePermission();
+                } else if (hit == 1) {
+                    state.needsStoragePermission = false;
+                    ctx.CloseCurrentPopup();
+                }
             }
         }
     }

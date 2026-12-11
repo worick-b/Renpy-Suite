@@ -25,12 +25,6 @@ list(FILTER LIQ_SRCS EXCLUDE REGEX ".*example.*")
 add_library(imagequant STATIC ${LIQ_SRCS})
 target_include_directories(imagequant PUBLIC "${TP_DIR}/libimagequant")
 
-set(ENABLE_SHARED OFF CACHE BOOL "" FORCE)
-set(ENABLE_STATIC ON CACHE BOOL "" FORCE)
-set(WITH_TURBOJPEG OFF CACHE BOOL "" FORCE)
-set(WITH_SIMD OFF CACHE BOOL "" FORCE)
-add_subdirectory("${TP_DIR}/libjpeg-turbo" "${CMAKE_CURRENT_BINARY_DIR}/libjpeg-turbo")
-
 add_library(native_app_glue STATIC "${NATIVE_APP_GLUE_DIR}/android_native_app_glue.c")
 target_include_directories(native_app_glue PUBLIC "${NATIVE_APP_GLUE_DIR}")
 
@@ -42,11 +36,12 @@ target_include_directories(renpy_suite PRIVATE
     "${TP_DIR}/libwebp/src"
     "${TP_DIR}/libimagequant"
     "${TP_DIR}/libjpeg-turbo"
-    "${CMAKE_CURRENT_BINARY_DIR}/libjpeg-turbo"
+    "${TP_DIR}/libjpeg-turbo/build_${ANDROID_ABI}"
 )
 target_compile_definitions(renpy_suite PRIVATE NANOVG_GLES3_IMPLEMENTATION)
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate")
 
 target_link_libraries(renpy_suite
-    native_app_glue android log EGL GLESv3 z webp imagequant jpeg
+    native_app_glue android log EGL GLESv3 z webp imagequant
+    "${TP_DIR}/libjpeg-turbo/build_${ANDROID_ABI}/libjpeg.a"
 )

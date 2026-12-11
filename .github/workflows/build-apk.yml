@@ -4,14 +4,15 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  actions: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  build-apk:
+  build-and-release:
     runs-on: ubuntu-24.04
 
     steps:
@@ -94,7 +95,7 @@ jobs:
       - name: Setup Gradle com Cache
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Compilar e Assinar APK Release
+      - name: Compilar, Assinar APK e Gerar SHA-256
         run: |
           cat << 'EOF' > gradle.properties
           android.useAndroidX=false
@@ -106,7 +107,10 @@ jobs:
 
           gradle wrapper --gradle-version 8.5 --no-daemon
           chmod +x gradlew
-          ./gradlew assembleRelease --no-daemon
+          ./gradlew assembleRelease \
+            -PversionCode=${{ github.run_number }} \
+            -PversionName="1.0.${{ github.run_number }}" \
+            --no-daemon
 
           rm -f release.keystore aligned.apk
           keytool -genkeypair -v -keystore release.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
@@ -114,45 +118,36 @@ jobs:
 
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
           UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
-          SIGNED_APK="app/build/outputs/apk/release/Worick-B-Renpy-Suite-v1.0.0.apk"
+          APK_NAME="Worick-B-Renpy-Suite-v1.0.${{ github.run_number }}.apk"
 
           "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" aligned.apk
-          "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" aligned.apk
+          "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-pass pass:android --key-pass pass:android --out "$APK_NAME" aligned.apk
 
-      - name: Upload do artefato
-        uses: actions/upload-artifact@v6
-        with:
-          name: renpy-suite-apk
-          path: app/build/outputs/apk/release/Worick-B-Renpy-Suite-v1.0.0.apk
-          retention-days: 7
+          sha256sum "$APK_NAME" > sha256sums.txt
 
-  publish-release:
-    needs: build-apk
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      id-token: write
-      attestations: write
-    steps:
-      - name: Baixar artefato
-        uses: actions/download-artifact@v8
-        with:
-          merge-multiple: true
-      - name: Gerar checksum SHA256
-        run: sha256sum Worick-B-Renpy-Suite-v1.0.0.apk > sha256sums.txt
-      - name: Gerar comprovante de origem (Attestation)
-        uses: actions/attest@v4
-        continue-on-error: true
-        with:
-          subject-path: Worick-B-Renpy-Suite-v1.0.0.apk
-          push-to-registry: false
-          create-storage-record: true
-          show-summary: true
+      - name: Apagar Releases anteriores
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          OLD_TAGS=$(gh release list --json tagName --jq '.[].tagName' 2>/dev/null || true)
+          for tag in $OLD_TAGS; do
+            gh release delete "$tag" --yes --cleanup-tag || true
+          done
+
       - name: Publicar APK na Release
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v1.0.0
-          name: "Build"
+          tag_name: v1.0.${{ github.run_number }}
+          name: "Build v1.0.${{ github.run_number }}"
           files: |
-            Worick-B-Renpy-Suite-v1.0.0.apk
+            Worick-B-Renpy-Suite-v1.0.${{ github.run_number }}.apk
             sha256sums.txt
+
+      - name: Limpar execuções antigas do Actions (apenas se o build passou)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          RUN_IDS=$(gh api "repos/${{ github.repository }}/actions/runs?status=completed&per_page=100" --jq '.workflow_runs[].id' 2>/dev/null || true)
+          for id in $RUN_IDS; do
+            gh api -X DELETE "repos/${{ github.repository }}/actions/runs/$id" || true
+          done

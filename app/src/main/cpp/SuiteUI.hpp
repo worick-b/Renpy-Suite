@@ -124,7 +124,15 @@ public:
         int logH = std::clamp(ctx.GetLogicalHeight() - 390, 160, 280);
         ctx.InputTextMultiline("console_out", logs, -1, logH, true);
 
-        if (ctx.Button("Limpar Console", -1, 36, ctx.style.secondaryBtn, ctx.style.secondaryBtnHover)) {
+        std::vector<std::string> btns = {
+            std::string(KTUI_Icons::Copy) + " Copiar Log",
+            std::string(KTUI_Icons::Trash2) + " Limpar"
+        };
+        int hit = ctx.ButtonRow(btns, 38);
+        if (hit == 0) {
+            if (state.onCopyClipboard) state.onCopyClipboard(logs);
+            ctx.Toast("Log copiado!", ctx.style.success, 2000);
+        } else if (hit == 1) {
             std::lock_guard<std::mutex> lock(state.logMutex);
             state.logOutput.clear();
         }

@@ -11,6 +11,7 @@
 #include <sys/resource.h>
 #include <thread>
 #include <vector>
+#include <functional>
 
 namespace WorickBSuite {
 
@@ -44,6 +45,8 @@ struct SuiteState {
 
     bool convertGuiBg = false;
     bool convertWebp1080p = false;
+    bool needsStoragePermission = false;
+    std::function<void()> onRequestStoragePermission;
     int deleteCategoryIdx = 0;
     std::string activeTaskName;
     std::string logOutput;

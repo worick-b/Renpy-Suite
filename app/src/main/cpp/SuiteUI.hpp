@@ -121,7 +121,7 @@ public:
     void RenderTabConsole(KTUI::Context& ctx) {
         ctx.KeyValue("Caminho Ativo", state.currentDir.string(), ctx.style.accent);
         std::string logs = state.GetLogSnapshot();
-        int logH = std::max(180, ctx.GetLogicalHeight() - 310);
+        int logH = std::clamp(ctx.GetLogicalHeight() - 390, 160, 280);
         ctx.InputTextMultiline("console_out", logs, -1, logH, true);
 
         if (ctx.Button("Limpar Console", -1, 36, ctx.style.secondaryBtn, ctx.style.secondaryBtnHover)) {
@@ -170,7 +170,7 @@ public:
     }
 
     void RenderModals(KTUI::Context& ctx) {
-        if (auto m = ctx.Modal("modal_webp", 330, 215)) {
+        if (auto m = ctx.Modal("modal_webp", 330, 220)) {
             ctx.TextColored(ctx.style.accent, "CONVERTER PARA WEBP", true);
             ctx.Separator();
             ctx.ToggleSwitch("Converter gui background?", state.convertGuiBg);
@@ -181,7 +181,7 @@ public:
             if (hit == 0) { ctx.CloseCurrentPopup(); if (onLaunchTask) onLaunchTask(TaskType::ConverterWebP); }
             else if (hit == 1) ctx.CloseCurrentPopup();
         }
-        if (auto m = ctx.Modal("modal_pack_rpa", 330, 185)) {
+        if (auto m = ctx.Modal("modal_pack_rpa", 330, 190)) {
             ctx.TextColored(ctx.style.warning, "COMPACTAR PROJETO .RPA", true);
             ctx.Separator();
             ctx.TextWrapped("Empacota os arquivos e remove os originais da pasta atual.");
@@ -191,18 +191,26 @@ public:
             if (hit == 0) { ctx.CloseCurrentPopup(); if (onLaunchTask) onLaunchTask(TaskType::CompactarRpa); }
             else if (hit == 1) ctx.CloseCurrentPopup();
         }
-        if (auto m = ctx.Modal("modal_delete", 340, 215)) {
+        if (auto m = ctx.Modal("modal_delete", 340, 325)) {
             ctx.TextColored(ctx.style.danger, "LIMPEZA POR CATEGORIA", true);
             ctx.Separator();
-            std::vector<std::string> cats = { "RPY (.rpy)", "RPYC (.rpyc)", "Áudios (.mp3/.wav...)", "Vídeos (.mp4/.mkv...)" };
-            ctx.Combo("del_cat", state.deleteCategoryIdx, cats);
+            std::vector<std::string> cats = {
+                "RPY (.rpy)", "RPYC (.rpyc)", "Áudios (.mp3/.wav...)", "Vídeos (.mp4/.mkv...)"
+            };
+            for (int i = 0; i < static_cast<int>(cats.size()); ++i) {
+                auto idScope = ctx.ID(i);
+                bool sel = (state.deleteCategoryIdx == i);
+                if (ctx.SelectableRow(cats.at(static_cast<size_t>(i)), sel ? "Ativo" : "", sel, 36)) {
+                    state.deleteCategoryIdx = i;
+                }
+            }
             ctx.Spacing(6);
             std::vector<std::string> btns = { "Apagar Agora", "Cancelar" };
             int hit = ctx.ButtonRow(btns, 38);
             if (hit == 0) { ctx.CloseCurrentPopup(); if (onLaunchTask) onLaunchTask(TaskType::DeletarArquivos); }
             else if (hit == 1) ctx.CloseCurrentPopup();
         }
-        if (auto m = ctx.Modal("modal_perm", 340, 210)) {
+        if (auto m = ctx.Modal("modal_perm", 340, 215)) {
             std::string hdr = std::string(KTUI_Icons::ShieldAlert) + "  PERMISSÃO NECESSÁRIA";
             ctx.TextColored(ctx.style.warning, hdr, true);
             ctx.Separator();

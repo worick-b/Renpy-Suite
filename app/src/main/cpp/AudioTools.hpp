@@ -27,10 +27,10 @@ public:
 
     static bool ProcessSingleAudio(const fs::path& ffmpegBin, const fs::path& src, const std::atomic<bool>& cancelFlag, std::string& errOut) {
         std::vector<std::string> args = {
-            "-y", "-v", "error", "-i", src.string(),
+            "-y", "-v", "error", "-i", "pipe:3",
             "-c:a", "libopus", "-b:a", "32k", "-f", "opus", "pipe:1"
         };
-        ProcessResult res = ProcessRunner::RunCaptureRam(ffmpegBin, args, cancelFlag);
+        ProcessResult res = ProcessRunner::RunWithInputFd(ffmpegBin, src, args, cancelFlag);
         if (res.exitCode != 0 || res.stdoutBytes.empty()) {
             errOut = res.stderrText.empty() ? "FFmpeg retornou saída vazia." : res.stderrText;
             return false;

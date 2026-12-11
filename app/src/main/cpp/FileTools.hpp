@@ -8,7 +8,7 @@
 #include <sstream>
 #include <unordered_set>
 
-namespace ShawarmaSuite {
+namespace WorickBSuite {
 
 class FileTools {
 public:
@@ -211,4 +211,4 @@ public:
     }
 };
 
-} // namespace ShawarmaSuite
+} // namespace WorickBSuite

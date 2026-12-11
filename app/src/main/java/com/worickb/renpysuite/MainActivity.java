@@ -17,6 +17,11 @@ import android.provider.Settings;
 import android.view.MotionEvent;
 import android.view.WindowInsets;
 
+import java.io.BufferedReader;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
 
@@ -34,11 +39,12 @@ public class MainActivity extends Activity {
         System.loadLibrary("renpy_suite");
     }
 
-    public native void nativeInit(float density);
+    public native void nativeInit(float density, String configPath);
     public native void nativeDestroy();
     public native void nativeResize(int w, int h, int topInset, int bottomInset);
     public native int nativeRender();
     public native void nativeTouch(int action, int x, int y);
+    public native void nativeUpdateResult(String latestTag, String releaseUrl, boolean hasUpdate, boolean error);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -97,8 +103,6 @@ public class MainActivity extends Activity {
         super.onDestroy();
     }
 
-    // --- Métodos chamados pelo C++ via JNI ---
-
     public void requestRenderFromNative() {
         if (glView != null) glView.requestRender();
     }
@@ -136,10 +140,73 @@ public class MainActivity extends Activity {
         });
     }
 
-    // --- View OpenGL ES 3.0 ---
+    public void openUrl(final String url) {
+        runOnUiThread(() -> {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+            } catch (Exception ignored) {}
+        });
+    }
+
+    public void checkGitHubUpdate(final String currentVersion) {
+        new Thread(() -> {
+            HttpURLConnection conn = null;
+            try {
+                URL url = new URL("https://github.com");
+                conn = (HttpURLConnection) url.openConnection();
+                conn.setRequestMethod("GET");
+                conn.setRequestProperty("Accept", "application/vnd.github+json");
+                conn.setConnectTimeout(7000);
+                conn.setReadTimeout(7000);
+
+                if (conn.getResponseCode() == 200) {
+                    BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()));
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) sb.append(line);
+                    br.close();
+
+                    String json = sb.toString();
+                    String tag = extractJsonField(json, "tag_name");
+                    String htmlUrl = extractJsonField(json, "html_url");
+                    if (htmlUrl.isEmpty()) htmlUrl = "https://github.com";
+
+                    String cleanRemote = tag.replaceFirst("^[vV]", "").trim();
+                    String cleanLocal = currentVersion.replaceFirst("^[vV]", "").trim();
+                    boolean isNewer = !cleanRemote.isEmpty() && !cleanRemote.equals(cleanLocal);
+
+                    final String fTag = tag;
+                    final String fUrl = htmlUrl;
+                    if (glView != null) {
+                        glView.queueEvent(() -> nativeUpdateResult(fTag, fUrl, isNewer, false));
+                        glView.requestRender();
+                    }
+                } else if (glView != null) {
+                    glView.queueEvent(() -> nativeUpdateResult("", "", false, true));
+                    glView.requestRender();
+                }
+            } catch (Exception e) {
+                if (glView != null) {
+                    glView.queueEvent(() -> nativeUpdateResult("", "", false, true));
+                    glView.requestRender();
+                }
+            } finally {
+                if (conn != null) conn.disconnect();
+            }
+        }).start();
+    }
+
+    private static String extractJsonField(String json, String key) {
+        String pat = "\"" + key + "\"";
+        int idx = json.indexOf(pat);
+        if (idx < 0) return "";
+        int colon = json.indexOf(':', idx + pat.length());
+        int q1 = json.indexOf('"', colon + 1);
+        int q2 = json.indexOf('"', q1 + 1);
+        return (q1 >= 0 && q2 > q1) ? json.substring(q1 + 1, q2) : "";
+    }
 
     private class KtuiGLSurfaceView extends GLSurfaceView implements GLSurfaceView.Renderer {
-
         private final Runnable redrawRunnable = this::requestRender;
 
         public KtuiGLSurfaceView(Context context) {
@@ -151,13 +218,12 @@ public class MainActivity extends Activity {
             setRenderMode(RENDERMODE_WHEN_DIRTY);
         }
 
-        public void cancelPendingRedraw() {
-            removeCallbacks(redrawRunnable);
-        }
+        public void cancelPendingRedraw() { removeCallbacks(redrawRunnable); }
 
         @Override
         public void onSurfaceCreated(GL10 gl, EGLConfig config) {
-            nativeInit(getResources().getDisplayMetrics().density);
+            String cfgPath = getFilesDir().getAbsolutePath() + "/suite_config.cfg";
+            nativeInit(getResources().getDisplayMetrics().density, cfgPath);
         }
 
         @Override
@@ -169,9 +235,7 @@ public class MainActivity extends Activity {
         public void onDrawFrame(GL10 gl) {
             removeCallbacks(redrawRunnable);
             int nextDelayMs = nativeRender();
-            if (nextDelayMs > 0) {
-                postDelayed(redrawRunnable, nextDelayMs);
-            }
+            if (nextDelayMs > 0) postDelayed(redrawRunnable, nextDelayMs);
         }
 
         @Override
@@ -179,7 +243,6 @@ public class MainActivity extends Activity {
             final int x = (int) event.getX();
             final int y = (int) event.getY();
             final int action;
-
             switch (event.getActionMasked()) {
                 case MotionEvent.ACTION_DOWN: action = TOUCH_DOWN; break;
                 case MotionEvent.ACTION_UP:
@@ -187,7 +250,6 @@ public class MainActivity extends Activity {
                 case MotionEvent.ACTION_MOVE: action = TOUCH_MOVE; break;
                 default: action = -1; break;
             }
-
             if (action >= 0) {
                 queueEvent(() -> nativeTouch(action, x, y));
                 requestRender();
@@ -196,4 +258,3 @@ public class MainActivity extends Activity {
         }
     }
 }
-

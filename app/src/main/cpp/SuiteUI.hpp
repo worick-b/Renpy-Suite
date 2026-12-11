@@ -1,7 +1,7 @@
 #pragma once
 
 #include "KiraThorneUI_Android.h"
-#include "KiraThoneUI_Icons.h"
+#include "KiraThorneUI_Icons.h"
 #include "SuiteCore.hpp"
 #include <algorithm>
 

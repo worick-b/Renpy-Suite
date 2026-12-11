@@ -9,7 +9,6 @@
 #include <android/window.h>
 #include <android_native_app_glue.h>
 #include <array>
-#include <jni.h>
 
 struct EngineContext {
     android_app* app = nullptr;
@@ -24,38 +23,6 @@ struct EngineContext {
     bool initialized = false;
     bool wakeLockActive = false;
 };
-
-static std::string ResolveNativeLibDir(ANativeActivity* activity) {
-    if (!activity || !activity->vm) return {};
-    JNIEnv* env = nullptr;
-    bool attached = false;
-    if (activity->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        if (activity->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return {};
-        attached = true;
-    }
-    std::string result;
-    jclass actCls = env->GetObjectClass(activity->clazz);
-    jmethodID getAppInfo = env->GetMethodID(actCls, "getApplicationInfo", "()Landroid/content/pm/ApplicationInfo;");
-    jobject appInfo = env->CallObjectMethod(activity->clazz, getAppInfo);
-    if (appInfo) {
-        jclass infoCls = env->GetObjectClass(appInfo);
-        jfieldID libDirField = env->GetFieldID(infoCls, "nativeLibraryDir", "Ljava/lang/String;");
-        auto jDir = static_cast<jstring>(env->GetObjectField(appInfo, libDirField));
-        if (jDir) {
-            const char* utf = env->GetStringUTFChars(jDir, nullptr);
-            if (utf) {
-                result = utf;
-                env->ReleaseStringUTFChars(jDir, utf);
-            }
-            env->DeleteLocalRef(jDir);
-        }
-        env->DeleteLocalRef(infoCls);
-        env->DeleteLocalRef(appInfo);
-    }
-    env->DeleteLocalRef(actCls);
-    if (attached) activity->vm->DetachCurrentThread();
-    return result;
-}
 
 static int32_t HandleInputEvent(android_app* app, AInputEvent* event) {
     auto* eng = static_cast<EngineContext*>(app->userData);
@@ -104,7 +71,6 @@ static bool InitDisplay(EngineContext& eng) {
     float density = static_cast<float>(AConfiguration_getDensity(cfg)) / 160.0f;
     AConfiguration_delete(cfg);
 
-    eng.suite.app.state.nativeLibDir = ResolveNativeLibDir(eng.app->activity);
     eng.vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
     eng.ui.ApplyTheme(KTUI::Theme::SilverFang);
     eng.ui.SetSafeAreaInsets(static_cast<int>(28.0f * density), static_cast<int>(16.0f * density));
@@ -112,67 +78,4 @@ static bool InitDisplay(EngineContext& eng) {
     eng.suite.Init(eng.ui);
     eng.initialized = true;
     return true;
-}
-
-static void TermDisplay(EngineContext& eng) {
-    if (eng.display != EGL_NO_DISPLAY) {
-        eglMakeCurrent(eng.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-        if (eng.initialized) {
-            eng.ui.Shutdown();
-            if (eng.vg) { nvgDeleteGLES3(eng.vg); eng.vg = nullptr; }
-            eng.initialized = false;
-        }
-        if (eng.context != EGL_NO_CONTEXT) eglDestroyContext(eng.display, eng.context);
-        if (eng.surface != EGL_NO_SURFACE) eglDestroySurface(eng.display, eng.surface);
-        eglTerminate(eng.display);
-    }
-    eng.display = EGL_NO_DISPLAY;
-    eng.context = EGL_NO_CONTEXT;
-    eng.surface = EGL_NO_SURFACE;
-}
-
-static void HandleAppCmd(android_app* app, int32_t cmd) {
-    auto* eng = static_cast<EngineContext*>(app->userData);
-    if (!eng) return;
-    if (cmd == APP_CMD_INIT_WINDOW && eng->app->window != nullptr) InitDisplay(*eng);
-    else if (cmd == APP_CMD_TERM_WINDOW) TermDisplay(*eng);
-    else if (cmd == APP_CMD_WINDOW_RESIZED && eng->initialized) {
-        eglQuerySurface(eng->display, eng->surface, EGL_WIDTH, &eng->width);
-        eglQuerySurface(eng->display, eng->surface, EGL_HEIGHT, &eng->height);
-    }
-}
-
-void android_main(android_app* state) {
-    EngineContext eng;
-    eng.app = state;
-    state->userData = &eng;
-    state->onAppCmd = HandleAppCmd;
-    state->onInputEvent = HandleInputEvent;
-
-    while (true) {
-        int events = 0;
-        android_poll_source* source = nullptr;
-        int timeoutMs = eng.initialized ? 16 : -1;
-
-        while (ALooper_pollOnce(timeoutMs, nullptr, &events, reinterpret_cast<void**>(&source)) >= 0) {
-            if (source != nullptr) source->process(state, source);
-            if (state->destroyRequested != 0) { TermDisplay(eng); return; }
-            timeoutMs = 0;
-        }
-
-        bool busy = eng.suite.app.state.isBusy.load();
-        if (busy != eng.wakeLockActive) {
-            eng.wakeLockActive = busy;
-            ANativeActivity_setWindowFlags(state->activity, busy ? AWINDOW_FLAG_KEEP_SCREEN_ON : 0, busy ? 0 : AWINDOW_FLAG_KEEP_SCREEN_ON);
-        }
-
-        if (eng.initialized && eng.display != EGL_NO_DISPLAY) {
-            eglQuerySurface(eng.display, eng.surface, EGL_WIDTH, &eng.width);
-            eglQuerySurface(eng.display, eng.surface, EGL_HEIGHT, &eng.height);
-            eng.ui.BeginFrame(eng.width, eng.height);
-            eng.suite.app.Render(eng.ui);
-            eng.ui.EndFrame();
-            eglSwapBuffers(eng.display, eng.surface);
-        }
-    }
 }

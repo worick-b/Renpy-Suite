@@ -3,7 +3,7 @@ project(RenpySuite LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-add_compile_options(-O3 -DNDEBUG)
+add_compile_options(-Os -pipe -DNDEBUG -fno-math-errno -fno-trapping-math -ffunction-sections -fdata-sections)
 
 set(ROOT_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../../..")
 set(TP_DIR "${ROOT_DIR}/third_party")
@@ -29,6 +29,9 @@ add_library(native_app_glue STATIC "${NATIVE_APP_GLUE_DIR}/android_native_app_gl
 target_include_directories(native_app_glue PUBLIC "${NATIVE_APP_GLUE_DIR}")
 
 add_library(renpy_suite SHARED main.cpp "${TP_DIR}/nanovg/nanovg.c")
+target_compile_options(renpy_suite PRIVATE
+    -Wall -Wextra -Wno-unused-function -Wno-attributes -Wno-cast-function-type -Wno-ignored-qualifiers
+)
 target_include_directories(renpy_suite PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}"
     "${ROOT_DIR}/include"
@@ -39,9 +42,10 @@ target_include_directories(renpy_suite PRIVATE
     "${TP_DIR}/libjpeg-turbo/build_${ANDROID_ABI}"
 )
 target_compile_definitions(renpy_suite PRIVATE NANOVG_GLES3_IMPLEMENTATION)
-set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate")
+set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate -Wl,--gc-sections -Wl,--strip-all")
 
 target_link_libraries(renpy_suite
     native_app_glue android log EGL GLESv3 z webp imagequant
     "${TP_DIR}/libjpeg-turbo/build_${ANDROID_ABI}/libjpeg.a"
 )
+

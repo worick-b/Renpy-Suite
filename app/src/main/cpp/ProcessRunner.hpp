@@ -21,27 +21,35 @@ struct ProcessResult {
 
 class ProcessRunner {
 public:
-    static ProcessResult RunCaptureRam(const fs::path& binPath,
-                                       const std::vector<std::string>& args,
-                                       const std::atomic<bool>& cancelFlag) {
+    static ProcessResult RunWithInputFd(const fs::path& binPath,
+                                        const fs::path& inputFile,
+                                        const std::vector<std::string>& args,
+                                        const std::atomic<bool>& cancelFlag) {
         ProcessResult res;
+        int inFd = open(inputFile.c_str(), O_RDONLY);
+        if (inFd < 0) {
+            res.stderrText = "Não foi possível abrir o arquivo de entrada.";
+            return res;
+        }
+
         std::array<int, 2> outPipe{-1, -1};
         std::array<int, 2> errPipe{-1, -1};
-        if (pipe(outPipe.data()) != 0) return res;
+        if (pipe(outPipe.data()) != 0) { close(inFd); return res; }
         if (pipe(errPipe.data()) != 0) {
-            close(outPipe.at(0));
-            close(outPipe.at(1));
+            close(inFd); close(outPipe.at(0)); close(outPipe.at(1));
             return res;
         }
 
         pid_t pid = fork();
         if (pid < 0) {
+            close(inFd);
             close(outPipe.at(0)); close(outPipe.at(1));
             close(errPipe.at(0)); close(errPipe.at(1));
             return res;
         }
 
         if (pid == 0) {
+            if (inFd != 3) { dup2(inFd, 3); close(inFd); }
             dup2(outPipe.at(1), STDOUT_FILENO);
             dup2(errPipe.at(1), STDERR_FILENO);
             close(outPipe.at(0)); close(outPipe.at(1));
@@ -67,44 +75,29 @@ public:
             _exit(127);
         }
 
+        close(inFd);
         close(outPipe.at(1));
         close(errPipe.at(1));
 
-        std::array<pollfd, 2> pfds{{
-            {outPipe.at(0), POLLIN, 0},
-            {errPipe.at(0), POLLIN, 0}
-        }};
+        std::array<pollfd, 2> pfds{{ {outPipe.at(0), POLLIN, 0}, {errPipe.at(0), POLLIN, 0} }};
         std::array<uint8_t, 65536> buf{};
         int openCount = 2;
 
         while (openCount > 0) {
-            if (cancelFlag.load()) {
-                kill(pid, SIGKILL);
-                break;
-            }
-            int pr = poll(pfds.data(), pfds.size(), 100);
-            if (pr <= 0) continue;
-
+            if (cancelFlag.load()) { kill(pid, SIGKILL); break; }
+            if (poll(pfds.data(), pfds.size(), 100) <= 0) continue;
             for (size_t i = 0; i < pfds.size(); ++i) {
                 auto& pfd = pfds.at(i);
-                if (pfd.fd < 0) continue;
-                if ((pfd.revents & (POLLIN | POLLHUP | POLLERR)) != 0) {
-                    ssize_t n = read(pfd.fd, buf.data(), buf.size());
-                    if (n > 0) {
-                        if (i == 0) res.stdoutBytes.insert(res.stdoutBytes.end(), buf.begin(), buf.begin() + n);
-                        else res.stderrText.append(reinterpret_cast<const char*>(buf.data()), static_cast<size_t>(n));
-                    } else {
-                        close(pfd.fd);
-                        pfd.fd = -1;
-                        --openCount;
-                    }
-                }
+                if (pfd.fd < 0 || (pfd.revents & (POLLIN | POLLHUP | POLLERR)) == 0) continue;
+                ssize_t n = read(pfd.fd, buf.data(), buf.size());
+                if (n > 0) {
+                    if (i == 0) res.stdoutBytes.insert(res.stdoutBytes.end(), buf.begin(), buf.begin() + n);
+                    else res.stderrText.append(reinterpret_cast<const char*>(buf.data()), static_cast<size_t>(n));
+                } else { close(pfd.fd); pfd.fd = -1; --openCount; }
             }
         }
-
         if (pfds.at(0).fd >= 0) close(pfds.at(0).fd);
         if (pfds.at(1).fd >= 0) close(pfds.at(1).fd);
-
         int status = 0;
         waitpid(pid, &status, 0);
         if (!cancelFlag.load() && WIFEXITED(status)) res.exitCode = WEXITSTATUS(status);
@@ -113,3 +106,4 @@ public:
 };
 
 } // namespace WorickBSuite
+

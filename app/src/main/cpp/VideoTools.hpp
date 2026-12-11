@@ -5,6 +5,7 @@
 #include "ProcessRunner.hpp"
 #include "SuiteCore.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <cstdlib>
 #include <fstream>
@@ -13,6 +14,12 @@
 #include <vector>
 
 namespace WorickBSuite {
+
+struct VideoInfo {
+    double durationSec = 0.0;
+    int32_t bitrateKbps = 0;
+    float fps = 0.0f;
+};
 
 class VideoTools {
 public:
@@ -32,42 +39,37 @@ public:
         if (out.is_open()) out << videoPath.string() << '\n';
     }
 
-    static bool IsWebmAlreadyOptimized(const fs::path& ffmpegBin, const fs::path& webmPath, const std::atomic<bool>& cancelFlag) {
-        std::vector<std::string> probeArgs = { "-hide_banner", "-i", "pipe:3" };
-        ProcessResult info = ProcessRunner::RunWithInputFd(ffmpegBin, webmPath, probeArgs, cancelFlag);
-        const std::string& txt = info.stderrText;
-        if (txt.empty()) return false;
-
-        double durationSec = 0.0;
-        int32_t bitrateKbps = 0;
-        float fps = 0.0f;
+    static VideoInfo InspectVideo(const fs::path& ffmpegBin, const fs::path& vidPath, const std::atomic<bool>& cancelFlag) {
+        VideoInfo info;
+        std::vector<std::string> probeArgs = { "-hide_banner", "-i", "/proc/self/fd/3" };
+        ProcessResult res = ProcessRunner::RunWithInputFd(ffmpegBin, vidPath, probeArgs, cancelFlag);
+        const std::string& txt = res.stderrText;
+        if (txt.empty()) return info;
 
         size_t durPos = txt.find("Duration:");
         if (durPos != std::string::npos && durPos + 20 < txt.size()) {
             double hh = std::strtod(txt.substr(durPos + 10, 2).c_str(), nullptr);
             double mm = std::strtod(txt.substr(durPos + 13, 2).c_str(), nullptr);
             double ss = std::strtod(txt.substr(durPos + 16, 5).c_str(), nullptr);
-            durationSec = hh * 3600.0 + mm * 60.0 + ss;
+            info.durationSec = hh * 3600.0 + mm * 60.0 + ss;
         }
-
         size_t brPos = txt.find("bitrate:");
         if (brPos != std::string::npos) {
-            bitrateKbps = static_cast<int32_t>(std::strtol(txt.substr(brPos + 8).c_str(), nullptr, 10));
+            info.bitrateKbps = static_cast<int32_t>(std::strtol(txt.substr(brPos + 8).c_str(), nullptr, 10));
         }
-        if (bitrateKbps <= 0 && durationSec > 0.1) {
+        if (info.bitrateKbps <= 0 && info.durationSec > 0.1) {
             std::error_code ec;
-            uintmax_t sz = fs::file_size(webmPath, ec);
-            if (!ec && sz > 0) bitrateKbps = static_cast<int32_t>((static_cast<double>(sz) * 8.0) / (durationSec * 1000.0));
+            uintmax_t sz = fs::file_size(vidPath, ec);
+            if (!ec && sz > 0) info.bitrateKbps = static_cast<int32_t>((static_cast<double>(sz) * 8.0) / (info.durationSec * 1000.0));
         }
-
         size_t fpsPos = txt.find(" fps");
         if (fpsPos != std::string::npos && fpsPos > 2) {
             size_t start = txt.rfind(',', fpsPos);
             if (start != std::string::npos && start + 1 < fpsPos) {
-                fps = static_cast<float>(std::strtod(txt.substr(start + 1, fpsPos - start - 1).c_str(), nullptr));
+                info.fps = static_cast<float>(std::strtod(txt.substr(start + 1, fpsPos - start - 1).c_str(), nullptr));
             }
         }
-        return (fps <= 0.0f || fps <= 30.1f) && (bitrateKbps <= 0 || bitrateKbps <= 1000);
+        return info;
     }
 
     static void RunConvertVideos(SuiteState& state) {
@@ -95,7 +97,7 @@ public:
         }
 
         int total = static_cast<int>(videos.size());
-        state.progressTotal.store(total);
+        state.progressTotal.store(total * 100);
         state.progressCurrent.store(0);
         if (total == 0) { state.AppendLog("[-] Nenhum vídeo novo encontrado."); return; }
 
@@ -105,17 +107,19 @@ public:
         for (size_t i = 0; i < videos.size() && !state.cancelRequested.load(); ++i) {
             const fs::path& src = videos.at(i);
             std::string ext = FileTools::ToLower(src.extension().string());
+            int baseProgress = static_cast<int>(i) * 100;
+            VideoInfo vInfo = InspectVideo(ffmpegBin, src, state.cancelRequested);
 
-            if (ext == ".webm" && IsWebmAlreadyOptimized(ffmpegBin, src, state.cancelRequested)) {
+            if (ext == ".webm" && (vInfo.fps <= 0.0f || vInfo.fps <= 30.1f) && (vInfo.bitrateKbps <= 0 || vInfo.bitrateKbps <= 1000)) {
                 AppendHistory(histPath, src);
                 state.AppendLog("[=] Já otimizado: " + src.filename().string());
-                state.progressCurrent.fetch_add(1);
+                state.progressCurrent.store(baseProgress + 100);
                 continue;
             }
 
             std::string vf = "scale='if(gte(iw,ih),trunc(min(1920,iw)/2)*2,-2)':'if(gte(iw,ih),-2,trunc(min(1080,ih)/2)*2)'";
             std::vector<std::string> args = {
-                "-y", "-v", "error", "-fflags", "+genpts", "-i", "pipe:3",
+                "-y", "-v", "error", "-progress", "pipe:2", "-fflags", "+genpts", "-i", "/proc/self/fd/3",
                 "-avoid_negative_ts", "make_zero", "-map", "0:v:0", "-map", "0:a:0?",
                 "-vf", vf, "-fpsmax", "30", "-pix_fmt", "yuv420p",
                 "-c:v", "libvpx-vp9", "-crf", "38", "-b:v", "0",
@@ -123,7 +127,24 @@ public:
                 "-c:a", "libopus", "-b:a", "32k", "-f", "webm", "pipe:1"
             };
 
-            ProcessResult res = ProcessRunner::RunWithInputFd(ffmpegBin, src, args, state.cancelRequested);
+            std::string lineBuf;
+            auto onProgress = [&](std::string_view chunk) {
+                if (vInfo.durationSec <= 0.1) return;
+                lineBuf.append(chunk);
+                size_t nl = std::string::npos;
+                while ((nl = lineBuf.find('\n')) != std::string::npos) {
+                    std::string line = lineBuf.substr(0, nl);
+                    lineBuf.erase(0, nl + 1);
+                    if (line.rfind("out_time_us=", 0) == 0) {
+                        int64_t us = std::strtoll(line.substr(12).c_str(), nullptr, 10);
+                        double curSec = static_cast<double>(us) / 1000000.0;
+                        int subPct = std::clamp(static_cast<int>((curSec / vInfo.durationSec) * 99.0), 0, 99);
+                        state.progressCurrent.store(baseProgress + subPct);
+                    }
+                }
+            };
+
+            ProcessResult res = ProcessRunner::RunWithInputFd(ffmpegBin, src, args, state.cancelRequested, onProgress);
             if (res.exitCode == 0 && !res.stdoutBytes.empty()) {
                 fs::path dst = src; dst.replace_extension(".webm");
                 if (ext == ".webm") {
@@ -137,9 +158,9 @@ public:
                     AppendHistory(histPath, dst); ++okCount;
                 }
             } else if (!state.cancelRequested.load()) {
-                state.AppendLog("[-] Erro em " + src.filename().string() + ": " + res.stderrText);
+                state.AppendLog("[-] Erro em " + src.filename().string());
             }
-            state.progressCurrent.fetch_add(1);
+            state.progressCurrent.store(baseProgress + 100);
         }
 
         state.AppendLog(state.cancelRequested.load() ? "[!] Vídeos cancelados." : ("[✓] Vídeos concluídos: " + std::to_string(okCount) + "/" + std::to_string(total)));
@@ -147,3 +168,4 @@ public:
 };
 
 } // namespace WorickBSuite
+

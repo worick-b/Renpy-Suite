@@ -44,7 +44,7 @@ target_include_directories(renpy_suite PRIVATE
     "${TP_DIR}/libjpeg-turbo/build_${ANDROID_ABI}"
 )
 target_compile_definitions(renpy_suite PRIVATE NANOVG_GLES3_IMPLEMENTATION)
-set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate -Wl,--gc-sections -Wl,--strip-all -Wl,-z,max-page-size=16384")
+set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_onCreate -Wl,-Bsymbolic -Wl,--gc-sections -Wl,--strip-all -Wl,-z,max-page-size=16384")
 
 target_link_libraries(renpy_suite
     native_app_glue android log EGL GLESv3 z m webp imagequant

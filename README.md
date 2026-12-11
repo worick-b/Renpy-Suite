@@ -2,16 +2,16 @@
 
 | Worick B. — Ren'Py Suite |
 | :--- |
-| A sexy, all-in-one toolkit to unpack, pack, shrink, and organize Ren'Py game assets right on your phone. |
+| Sexy all-in-one toolkit to unpack, pack, shrink, and organize Ren'Py assets on your phone. |
 
-## ✨ What it does
+## ✨ Features
 
-| Feature | How it helps you |
+| Feature | What it does |
 | :--- | :--- |
-| **Smooth & Battery-Friendly** | A super responsive interface built to handle heavy tasks in the background without freezing or overheating your phone—plus, it keeps your screen awake automatically until everything is done. |
-| **RPA Unpacker & Packer** | Easily open or create standard Ren'Py archive files (`audio.rpa`, `images.rpa`, `script.rpa`, etc.) directly on your device, no PC needed. |
-| **Video Shrinker** | Automatically compresses heavy videos into lighter formats (capped at 1080p / 30fps) without ruining the quality, and skips files that are already optimized to save you time. |
-| **Image & Audio Optimizer** | Batch-converts images to WebP (or reverts them back), reduces PNG/JPG file sizes without noticeable quality loss, and shrinks bulky music and sound files. |
-| **Cleanup & Organization** | Shows all file types in a folder, batch-renames `.rpy` scripts, clears out empty folders, and lets you wipe files by category (audio, video, scripts) in a tap. |
-| **Compatibility** | Runs on **Android 9 and up**. |
-| **Disclaimer** | `Just a personal project, don't expect some crazy dev master blaster (12" Version).` |
+| **Fast & Smooth** | Runs tasks in the background without lag or overheating, keeping your screen awake until done. |
+| **RPA Manager** | Unpack and pack standard `.rpa` archives (`audio`, `images`, `script`, etc.) directly on mobile. |
+| **Video Shrinker** | Compresses videos (up to 1080p/30fps) without losing quality, skipping already optimized files. |
+| **Image & Audio Tools** | Batch-converts to WebP (or reverts), shrinks PNG/JPGs without visible loss, and compresses audio. |
+| **Quick Cleanup** | Lists file types, batch-renames `.rpy` scripts, removes empty folders, and wipes files by category. |
+| **Compatibility** | **Android 9+**. |
+| **Disclaimer** | `Personal project—don't expect a dev master blaster (12" Version).` |

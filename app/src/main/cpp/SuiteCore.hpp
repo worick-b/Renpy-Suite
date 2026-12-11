@@ -48,6 +48,16 @@ struct SuiteState {
     bool needsStoragePermission = false;
     std::function<void()> onRequestStoragePermission;
     std::function<void(const std::string&)> onCopyClipboard;
+    std::string configFilePath;
+    std::string appVersion = "1.0.0";
+    std::string updateStatusText = "Toque para checar";
+    std::string latestReleaseUrl = "https://github.com";
+    bool checkingUpdate = false;
+    bool updateAvailable = false;
+
+    std::function<void(const std::string&)> onOpenUrl;
+    std::function<void(const std::string&)> onCheckUpdate;
+    std::function<void()> onSaveConfig;
     int deleteCategoryIdx = 0;
     std::string activeTaskName;
     std::string logOutput;

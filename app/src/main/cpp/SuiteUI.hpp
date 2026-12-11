@@ -343,7 +343,7 @@ public:
             }
 
             ctx.SeparatorText("SOBRE");
-            std::string licLbl = std::string(KTUI_Icons::Info) + " Licenças & Créditos FOSS";
+            std::string licLbl = std::string(KTUI_Icons::Info) + " Licenças & Créditos";
             if (ctx.SelectableRow(licLbl, "v" + state.appVersion, false, 40)) {
                 sideMenuOpen = false;
                 ctx.OpenPopup("modal_licenses");

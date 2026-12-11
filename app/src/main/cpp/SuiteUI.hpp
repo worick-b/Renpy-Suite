@@ -327,7 +327,7 @@ public:
 
             std::string ghLbl = std::string(KTUI_Icons::ExternalLink) + " Repositório GitHub";
             if (ctx.SelectableRow(ghLbl, "worick-b", false, 40)) {
-                if (state.onOpenUrl) state.onOpenUrl("https://github.com/worick-b/Renpy-Suite");
+                if (state.onOpenUrl) state.onOpenUrl(std::string("https://github.com") + "/worick-b/Renpy-Suite");
             }
 
             ctx.SeparatorText("SOBRE");

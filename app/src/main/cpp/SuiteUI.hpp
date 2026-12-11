@@ -17,7 +17,7 @@ public:
         if (auto p = ctx.Panel()) {
             std::string title = std::string(KTUI_Icons::Gamepad) + "  Worick B. Ren'Py Suite";
             ctx.TextColored(ctx.style.accent, title, true);
-            ctx.SameLineRight(145).ThemeSwitcherButton(145, 32);
+            ctx.SameLineRight(115).ThemeSwitcherButton(115, 32);
 
             std::string loc = std::string(KTUI_Icons::Folder) + "  " + state.GetDisplayLocation();
             ctx.AlignText().TextColored(ctx.style.text, loc, true);

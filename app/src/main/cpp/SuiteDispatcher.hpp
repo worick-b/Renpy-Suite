@@ -7,7 +7,7 @@
 #include "SuiteUI.hpp"
 #include "VideoTools.hpp"
 
-namespace ShawarmaSuite {
+namespace WorickBSuite {
 
 class SuiteController {
 public:
@@ -19,20 +19,20 @@ public:
         if (workerThread.joinable()) workerThread.join();
     }
 
-    void Init(ShawarmaUI::Context& ctx) {
+    void Init(KTUI::Context& ctx) {
         ctx.LoadIconFontFromMemory(
-            ShawarmaUI::kIconFontTTF.data(),
-            static_cast<int>(ShawarmaUI::kIconFontTTF.size())
+            KTUI::kIconFontTTF.data(),
+            static_cast<int>(KTUI::kIconFontTTF.size())
         );
         app.state.EnsureValidDirectory();
-        app.state.AppendLog("[+] ShawarmaSuite pronta no Redmi 12C (Núcleos 0-3, nice 15).");
+        app.state.AppendLog("[+] WorickBSuite pronta (Núcleos 0-3, nice 15).");
 
         app.onLaunchTask = [this, &ctx](TaskType task) {
             LaunchAsync(ctx, task);
         };
     }
 
-    void LaunchAsync(ShawarmaUI::Context& ctx, TaskType task) {
+    void LaunchAsync(KTUI::Context& ctx, TaskType task) {
         if (app.state.isBusy.exchange(true)) return;
         if (workerThread.joinable()) workerThread.join();
 
@@ -47,50 +47,27 @@ public:
             app.state.EnsureValidDirectory();
 
             switch (task) {
-                case TaskType::ListarExtensoes:
-                    FileTools::RunListExtensions(app.state);
-                    break;
-                case TaskType::RenomearRpy:
-                    FileTools::RunRenameRpyExtensions(app.state);
-                    break;
-                case TaskType::RestaurarWebP:
-                    ImageTools::RunRestoreWebP(app.state);
-                    break;
-                case TaskType::ConverterWebP:
-                    ImageTools::RunConvertToWebP(app.state);
-                    break;
-                case TaskType::ConverterAudios:
-                    AudioTools::RunConvertAudios(app.state);
-                    break;
-                case TaskType::ConverterVideos:
-                    VideoTools::RunConvertVideos(app.state);
-                    break;
-                case TaskType::ExtrairRpa:
-                    RpaEngine::RunExtractRpa(app.state);
-                    break;
-                case TaskType::CompactarRpa:
-                    RpaEngine::RunPackRpa(app.state);
-                    break;
-                case TaskType::OtimizarImagens:
-                    ImageTools::RunOptimizeImages(app.state);
-                    break;
-                case TaskType::DeletarArquivos:
-                    FileTools::RunDeleteByCategory(app.state);
-                    break;
-                default:
-                    break;
+                case TaskType::ListarExtensoes:  FileTools::RunListExtensions(app.state); break;
+                case TaskType::RenomearRpy:      FileTools::RunRenameRpyExtensions(app.state); break;
+                case TaskType::RestaurarWebP:    ImageTools::RunRestoreWebP(app.state); break;
+                case TaskType::ConverterWebP:    ImageTools::RunConvertToWebP(app.state); break;
+                case TaskType::ConverterAudios:  AudioTools::RunConvertAudios(app.state); break;
+                case TaskType::ConverterVideos:  VideoTools::RunConvertVideos(app.state); break;
+                case TaskType::ExtrairRpa:       RpaEngine::RunExtractRpa(app.state); break;
+                case TaskType::CompactarRpa:     RpaEngine::RunPackRpa(app.state); break;
+                case TaskType::OtimizarImagens:  ImageTools::RunOptimizeImages(app.state); break;
+                case TaskType::DeletarArquivos:  FileTools::RunDeleteByCategory(app.state); break;
+                default: break;
             }
 
             bool wasCancelled = app.state.cancelRequested.load();
             app.state.isBusy.store(false);
-            if (wasCancelled) {
-                ctx.Toast("Tarefa cancelada!", ctx.style.warning, 2500);
-            } else {
-                ctx.Toast("Tarefa concluída!", ctx.style.success, 2500);
-            }
+            if (wasCancelled) ctx.Toast("Tarefa cancelada!", ctx.style.warning, 2500);
+            else ctx.Toast("Tarefa concluída!", ctx.style.success, 2500);
             ctx.RequestRedraw(true);
         });
     }
 };
 
-} // namespace ShawarmaSuite
+} // namespace WorickBSuite
+

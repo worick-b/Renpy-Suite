@@ -4,9 +4,11 @@
 #include <array>
 #include <cstdint>
 #include <fcntl.h>
+#include <functional>
 #include <poll.h>
 #include <signal.h>
 #include <string>
+#include <string_view>
 #include <sys/wait.h>
 #include <unistd.h>
 #include <vector>
@@ -21,10 +23,13 @@ struct ProcessResult {
 
 class ProcessRunner {
 public:
+    using ProgressCb = std::function<void(std::string_view)>;
+
     static ProcessResult RunWithInputFd(const fs::path& binPath,
                                         const fs::path& inputFile,
                                         const std::vector<std::string>& args,
-                                        const std::atomic<bool>& cancelFlag) {
+                                        const std::atomic<bool>& cancelFlag,
+                                        const ProgressCb& onStderrChunk = nullptr) {
         ProcessResult res;
         int inFd = open(inputFile.c_str(), O_RDONLY);
         if (inFd < 0) {
@@ -35,16 +40,11 @@ public:
         std::array<int, 2> outPipe{-1, -1};
         std::array<int, 2> errPipe{-1, -1};
         if (pipe(outPipe.data()) != 0) { close(inFd); return res; }
-        if (pipe(errPipe.data()) != 0) {
-            close(inFd); close(outPipe.at(0)); close(outPipe.at(1));
-            return res;
-        }
+        if (pipe(errPipe.data()) != 0) { close(inFd); close(outPipe.at(0)); close(outPipe.at(1)); return res; }
 
         pid_t pid = fork();
         if (pid < 0) {
-            close(inFd);
-            close(outPipe.at(0)); close(outPipe.at(1));
-            close(errPipe.at(0)); close(errPipe.at(1));
+            close(inFd); close(outPipe.at(0)); close(outPipe.at(1)); close(errPipe.at(0)); close(errPipe.at(1));
             return res;
         }
 
@@ -75,9 +75,7 @@ public:
             _exit(127);
         }
 
-        close(inFd);
-        close(outPipe.at(1));
-        close(errPipe.at(1));
+        close(inFd); close(outPipe.at(1)); close(errPipe.at(1));
 
         std::array<pollfd, 2> pfds{{ {outPipe.at(0), POLLIN, 0}, {errPipe.at(0), POLLIN, 0} }};
         std::array<uint8_t, 65536> buf{};
@@ -92,7 +90,11 @@ public:
                 ssize_t n = read(pfd.fd, buf.data(), buf.size());
                 if (n > 0) {
                     if (i == 0) res.stdoutBytes.insert(res.stdoutBytes.end(), buf.begin(), buf.begin() + n);
-                    else res.stderrText.append(reinterpret_cast<const char*>(buf.data()), static_cast<size_t>(n));
+                    else {
+                        std::string_view sv(reinterpret_cast<const char*>(buf.data()), static_cast<size_t>(n));
+                        res.stderrText.append(sv);
+                        if (onStderrChunk) onStderrChunk(sv);
+                    }
                 } else { close(pfd.fd); pfd.fd = -1; --openCount; }
             }
         }

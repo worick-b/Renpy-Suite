@@ -24,9 +24,9 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Puxar KiraThorneUI, Imagens (WebP/PNG/JPG) e FFmpeg FOSS
+      - name: Puxar KiraThorneUI, Imagens e FFmpeg FOSS
         run: |
-          sudo apt-get update && sudo apt-get install -y nasm unzip curl
+          sudo apt-get update && sudo apt-get install -y nasm unzip curl cmake ninja-build
           GH="https://github.com"
           git clone --depth 1 "$GH/worick-b/KiraThorneUI" kirathorne_ui_src
           mkdir -p include third_party
@@ -38,6 +38,7 @@ jobs:
           git clone --depth 1 --branch 2.18.0 "$GH/ImageOptim/libimagequant" third_party/libimagequant
           git clone --depth 1 --branch 3.0.4 "$GH/libjpeg-turbo/libjpeg-turbo" third_party/libjpeg-turbo
 
+          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -n 1)}"
           FF_REL="$GH/worick-b/FFmpeg-Android-FOSS/releases/latest/download"
           for ABI in arm64-v8a armeabi-v7a; do
             mkdir -p "app/src/main/jniLibs/$ABI"
@@ -45,6 +46,12 @@ jobs:
             unzip -j "ff_$ABI.zip" "*.so" -d "app/src/main/jniLibs/$ABI/"
             chmod +x "app/src/main/jniLibs/$ABI/"*.so
             rm -f "ff_$ABI.zip"
+
+            cmake -S third_party/libjpeg-turbo -B "third_party/libjpeg-turbo/build_$ABI" -GNinja \
+              -DCMAKE_TOOLCHAIN_FILE="$NDK_DIR/build/cmake/android.toolchain.cmake" \
+              -DANDROID_ABI="$ABI" -DANDROID_PLATFORM=android-29 \
+              -DENABLE_SHARED=OFF -DENABLE_STATIC=ON -DWITH_TURBOJPEG=OFF -DWITH_SIMD=OFF
+            cmake --build "third_party/libjpeg-turbo/build_$ABI" --target jpeg-static -j$(nproc)
           done
 
       - name: Garantir AndroidManifest.xml válido
@@ -62,7 +69,6 @@ jobs:
               <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
               <application
                   android:allowBackup="true"
-                  android:extractNativeLibs="true"
                   android:label="@string/app_name"
                   android:requestLegacyExternalStorage="true"
                   android:theme="@android:style/Theme.DeviceDefault.NoActionBar">

@@ -72,6 +72,22 @@ static void OpenStoragePermJni(ANativeActivity* act) {
     if (att) act->vm->DetachCurrentThread();
 }
 
+static void CopyClipboardJni(ANativeActivity* act, const std::string& text) {
+    if (!act || !act->vm) return;
+    JNIEnv* env = nullptr; bool att = false;
+    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return;
+        att = true;
+    }
+    jclass cls = env->GetObjectClass(act->clazz);
+    jmethodID mid = env->GetMethodID(cls, "copyToClipboard", "(Ljava/lang/String;)V");
+    jstring jTxt = env->NewStringUTF(text.c_str());
+    if (mid && jTxt) env->CallVoidMethod(act->clazz, mid, jTxt);
+    if (jTxt) env->DeleteLocalRef(jTxt);
+    env->DeleteLocalRef(cls);
+    if (att) act->vm->DetachCurrentThread();
+}
+
 static bool InitDisplay(EngineContext& eng) {
     const std::array<EGLint, 15> attribs = {
         EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
@@ -106,6 +122,7 @@ static bool InitDisplay(EngineContext& eng) {
     eng.ui.InitGLES3(eng.vg, density);
     eng.suite.app.state.needsStoragePermission = !CheckStoragePermJni(eng.app->activity);
     eng.suite.app.state.onRequestStoragePermission = [act = eng.app->activity]() { OpenStoragePermJni(act); };
+    eng.suite.app.state.onCopyClipboard = [act = eng.app->activity](const std::string& t) { CopyClipboardJni(act, t); };
     eng.suite.Init(eng.ui);
     eng.initialized = true;
     return true;

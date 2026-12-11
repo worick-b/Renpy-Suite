@@ -39,7 +39,6 @@ public:
 
     static void RunListExtensions(SuiteState& state) {
         state.activeTaskName = "Listando Extensões";
-        state.AppendLog("[+] Escaneando formatos em: " + state.currentDir.string());
 
         std::map<std::string, int> counts;
         std::error_code ec;
@@ -59,15 +58,15 @@ public:
             return;
         }
 
-        state.AppendLog("[+] Formatos encontrados:");
+        state.AppendLog("Formatos encontrados:");
         for (const auto& pair : counts) {
             state.AppendLog("  " + pair.first + "  ->  " + std::to_string(pair.second) + " un");
         }
-        state.AppendLog("[✓] Mapeados: " + std::to_string(counts.size()) + " tipo(s).");
+        state.AppendLog("Mapeados: " + std::to_string(counts.size()) + " tipos.");
     }
 
     static void RunRenameRpyExtensions(SuiteState& state) {
-        state.activeTaskName = "Atualizando .RPY";
+        state.activeTaskName = "Atualizando RPY";
         std::vector<fs::path> rpyFiles;
         std::error_code ec;
         auto opts = fs::directory_options::skip_permission_denied;
@@ -83,11 +82,11 @@ public:
         state.progressTotal.store(total);
         state.progressCurrent.store(0);
         if (total == 0) {
-            state.AppendLog("[-] Nenhum arquivo .rpy encontrado.");
+            state.AppendLog("[-] Nenhum rpy encontrado.");
             return;
         }
 
-        state.AppendLog("[+] Total .RPY: " + std::to_string(total) + ". Atualizando referências...");
+        state.AppendLog("Total RPY: " + std::to_string(total) + ". Atualizando referências");
         std::atomic<size_t> nextIdx{0};
         std::atomic<int> modifiedCount{0};
 
@@ -133,7 +132,7 @@ public:
         for (int t = 0; t < 4; ++t) pool.emplace_back(worker);
         for (auto& th : pool) if (th.joinable()) th.join();
 
-        state.AppendLog("[✓] Concluído! " + std::to_string(modifiedCount.load()) + " arquivo(s) .rpy corrigido(s).");
+        state.AppendLog("Concluído! " + std::to_string(modifiedCount.load()) + " arquivos rpy corrigidos.");
     }
 
     static void CleanEmptyDirectories(const fs::path& rootDir) {
@@ -162,10 +161,14 @@ public:
             targetExts = {".rpyc"};
         } else if (state.deleteCategoryIdx == 2) {
             catName = "ÁUDIOS";
-            targetExts = {".mp3", ".wav", ".wma", ".ogg"};
+            targetExts = {".mp3", ".wav", ".wma", ".ogg", ".opus"};
         } else if (state.deleteCategoryIdx == 3) {
             catName = "VÍDEOS";
-            targetExts = {".mp4", ".mkv", ".avi", ".ogv"};
+            targetExts = {".mp4", ".mkv", ".avi", ".ogv", ".webm"};
+        }
+        else if (state.deleteCategoryIdx == 4) {
+            catName = "IMAGENS";
+            targetExts = {".png", ".jpg", ".jpeg", ".webp"};
         }
 
         state.activeTaskName = "Removendo " + catName;
@@ -185,7 +188,7 @@ public:
         state.progressTotal.store(total);
         state.progressCurrent.store(0);
         if (total == 0) {
-            state.AppendLog("[-] Nenhum arquivo encontrado em " + catName + ".");
+            state.AppendLog("Nenhum arquivo encontrado em " + catName + ".");
             return;
         }
 
@@ -207,7 +210,7 @@ public:
         for (auto& th : pool) if (th.joinable()) th.join();
 
         CleanEmptyDirectories(state.currentDir);
-        state.AppendLog("[✓] Eliminados: " + std::to_string(deletedCount.load()) + " de " + std::to_string(total) + " (" + catName + ").");
+        state.AppendLog("Eliminados: " + std::to_string(deletedCount.load()) + " de " + std::to_string(total) + " (" + catName + ").");
     }
 };
 

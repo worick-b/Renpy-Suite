@@ -202,6 +202,22 @@ public:
             if (hit == 0) { ctx.CloseCurrentPopup(); if (onLaunchTask) onLaunchTask(TaskType::DeletarArquivos); }
             else if (hit == 1) ctx.CloseCurrentPopup();
         }
+        if (auto m = ctx.Modal("modal_perm", 340, 210)) {
+            std::string hdr = std::string(KTUI_Icons::ShieldAlert) + "  PERMISSÃO NECESSÁRIA";
+            ctx.TextColored(ctx.style.warning, hdr, true);
+            ctx.Separator();
+            ctx.TextWrapped("Para ler, extrair e otimizar arquivos de jogos no armazenamento, conceda acesso a todos os arquivos.");
+            ctx.Spacing(6);
+            std::vector<std::string> btns = { "Conceder Acesso", "Agora Não" };
+            int hit = ctx.ButtonRow(btns, 38);
+            if (hit == 0) {
+                ctx.CloseCurrentPopup();
+                if (state.onRequestStoragePermission) state.onRequestStoragePermission();
+            } else if (hit == 1) {
+                state.needsStoragePermission = false;
+                ctx.CloseCurrentPopup();
+            }
+        }
     }
 
     void Render(KTUI::Context& ctx) {
@@ -219,6 +235,7 @@ public:
             else RenderTabConsole(ctx);
         }
         RenderFolderModal(ctx);
+        if (state.needsStoragePermission) ctx.OpenPopup("modal_perm");
         RenderModals(ctx);
     }
 };

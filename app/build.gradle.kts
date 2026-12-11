@@ -15,6 +15,9 @@ android {
         }
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
+    packaging {
+        jniLibs { useLegacyPackaging = true }
+    }
     externalNativeBuild {
         cmake { path = file("src/main/cpp/CMakeLists.txt") }
     }

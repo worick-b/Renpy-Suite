@@ -142,8 +142,12 @@ jobs:
         run: sha256sum Worick-B-Renpy-Suite-v1.0.0.apk > sha256sums.txt
       - name: Gerar comprovante de origem (Attestation)
         uses: actions/attest@v4
+        continue-on-error: true
         with:
-          subject-path: 'Worick-B-Renpy-Suite-v1.0.0.apk'
+          subject-path: Worick-B-Renpy-Suite-v1.0.0.apk
+          push-to-registry: false
+          create-storage-record: true
+          show-summary: true
       - name: Publicar APK na Release
         uses: softprops/action-gh-release@v3
         with:

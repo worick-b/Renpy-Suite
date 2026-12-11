@@ -13,6 +13,7 @@ class SuiteController {
 public:
     SuiteApp app;
     std::thread workerThread;
+    bool initialized = false;
 
     ~SuiteController() {
         app.state.cancelRequested.store(true);
@@ -24,9 +25,11 @@ public:
             KTUI::kIconFontTTF.data(),
             static_cast<int>(KTUI::kIconFontTTF.size())
         );
-        app.state.EnsureValidDirectory();
-        app.state.AppendLog("[+] WorickBSuite pronta (Núcleos 0-3, nice 15).");
 
+        if (initialized) return;
+        initialized = true;
+
+        app.state.EnsureValidDirectory();
         app.onLaunchTask = [this, &ctx](TaskType task) {
             LaunchAsync(ctx, task);
         };
@@ -70,4 +73,3 @@ public:
 };
 
 } // namespace WorickBSuite
-

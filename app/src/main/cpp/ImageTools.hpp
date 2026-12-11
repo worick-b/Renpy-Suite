@@ -132,7 +132,7 @@ public:
         std::vector<std::thread> pool;
         for (int t = 0; t < 4; ++t) pool.emplace_back(worker);
         for (auto& th : pool) if (th.joinable()) th.join();
-        state.AppendLog("Concluído: " + std::to_string(okCount.load()) + "/" + std::to_string(total));
+        state.AppendLog("Concluído! " + std::to_string(okCount.load()) + "/" + std::to_string(total));
     }
 
     static void WriteMemoryCallback(void* context, void* data, int size) {
@@ -184,7 +184,7 @@ public:
         std::vector<std::thread> pool;
         for (int t = 0; t < 4; ++t) pool.emplace_back(worker);
         for (auto& th : pool) if (th.joinable()) th.join();
-        state.AppendLog("Concluído: " + std::to_string(okCount.load()) + "/" + std::to_string(total));
+        state.AppendLog("Concluído! " + std::to_string(okCount.load()) + "/" + std::to_string(total));
     }
 
     static void AppendPngChunk(ByteBuffer& png, const std::array<char, 4>& tag, const ByteBuffer& data) {
@@ -305,7 +305,7 @@ public:
         std::vector<std::thread> pool;
         for (int t = 0; t < 4; ++t) pool.emplace_back(worker);
         for (auto& th : pool) if (th.joinable()) th.join();
-        state.AppendLog("Concluído: " + std::to_string(okCount.load()) + "/" + std::to_string(total));
+        state.AppendLog("Concluído! " + std::to_string(okCount.load()) + "/" + std::to_string(total));
     }
 };
 

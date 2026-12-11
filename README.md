@@ -2,7 +2,7 @@
 
 | Worick B. — Ren'Py Suite |
 | :--- |
-| Sexy Android toolkit for unpacking, packing, optimizing, and managing Ren'Py game assets directly on-device. |
+| Sexy toolkit for unpacking, packing, optimizing, and managing Ren'Py game assets directly on-device. |
 
 ## ✨ Features
 

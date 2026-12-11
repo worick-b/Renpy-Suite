@@ -15,7 +15,7 @@ public:
 
     void RenderHeader(KTUI::Context& ctx) {
         if (auto p = ctx.Panel()) {
-            std::string title = std::string(KTUI_Icons::Gamepad) + "  SHAWARMA SUITE";
+            std::string title = std::string(KTUI_Icons::Gamepad) + "  Worick B. Ren'Py Suite";
             ctx.TextColored(ctx.style.accent, title, true);
             ctx.SameLineRight(145).ThemeSwitcherButton(145, 32);
 
@@ -106,11 +106,9 @@ public:
         if (hit1 == 1 && onLaunchTask) onLaunchTask(TaskType::RestaurarWebP);
 
         std::string optBtn = std::string(KTUI_Icons::Zap) + "  Otimizar PNG / JPG";
-        if (ctx.Button(optBtn, -1, 42)) {
-            if (onLaunchTask) onLaunchTask(TaskType::OtimizarImagens);
-        }
+        if (ctx.Button(optBtn, -1, 42) && onLaunchTask) onLaunchTask(TaskType::OtimizarImagens);
 
-        ctx.SeparatorText("ÁUDIO & VÍDEO (NDK NATIVO)");
+        ctx.SeparatorText("ÁUDIO & VÍDEO");
         std::vector<std::string> r2 = {
             std::string(KTUI_Icons::Headphones) + " Conv. Áudios",
             std::string(KTUI_Icons::Film) + " Conv. Vídeos"
@@ -138,7 +136,6 @@ public:
             std::string hdr = std::string(KTUI_Icons::Folder) + "  " + state.browseTempDir.filename().string();
             ctx.TextColored(ctx.style.accent, hdr, true);
             ctx.Separator();
-
             int listH = std::max(160, modalH - 125);
             if (auto c = ctx.Child("dir_list", -1, listH, true)) {
                 std::error_code ec;
@@ -167,19 +164,17 @@ public:
                 std::string(KTUI_Icons::SquareX) + " Cancelar"
             };
             int hit = ctx.ButtonRow(actions, 38);
-            if (hit == 0) {
-                state.currentDir = state.browseTempDir;
-                state.EnsureValidDirectory();
-                ctx.CloseCurrentPopup();
-            } else if (hit == 1) ctx.CloseCurrentPopup();
+            if (hit == 0) { state.currentDir = state.browseTempDir; state.EnsureValidDirectory(); ctx.CloseCurrentPopup(); }
+            else if (hit == 1) ctx.CloseCurrentPopup();
         }
     }
 
     void RenderModals(KTUI::Context& ctx) {
-        if (auto m = ctx.Modal("modal_webp", 330, 175)) {
+        if (auto m = ctx.Modal("modal_webp", 330, 215)) {
             ctx.TextColored(ctx.style.accent, "CONVERTER PARA WEBP", true);
             ctx.Separator();
             ctx.ToggleSwitch("Converter gui background?", state.convertGuiBg);
+            ctx.ToggleSwitch("Converter para 1080p?", state.convertWebp1080p);
             ctx.Spacing(6);
             std::vector<std::string> btns = { "Iniciar", "Cancelar" };
             int hit = ctx.ButtonRow(btns, 38);
@@ -212,20 +207,17 @@ public:
     void Render(KTUI::Context& ctx) {
         RenderHeader(ctx);
         RenderProgress(ctx);
-
         std::vector<std::string> tabs = {
             std::string(KTUI_Icons::Folder) + " Arquivos",
             std::string(KTUI_Icons::Film) + " Mídia",
             std::string(KTUI_Icons::Terminal) + " Console"
         };
         ctx.TabBar(activeTab, tabs, 40);
-
         if (auto p = ctx.Panel()) {
             if (activeTab == 0) RenderTabArquivos(ctx);
             else if (activeTab == 1) RenderTabMidia(ctx);
             else RenderTabConsole(ctx);
         }
-
         RenderFolderModal(ctx);
         RenderModals(ctx);
     }

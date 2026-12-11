@@ -27,7 +27,7 @@ public:
 
     static bool ProcessSingleAudio(const fs::path& ffmpegBin, const fs::path& src, const std::atomic<bool>& cancelFlag, std::string& errOut) {
         std::vector<std::string> args = {
-            "-y", "-v", "error", "-i", "pipe:3",
+            "-y", "-v", "error", "-i", "/proc/self/fd/3",
             "-c:a", "libopus", "-b:a", "32k", "-f", "opus", "pipe:1"
         };
         ProcessResult res = ProcessRunner::RunWithInputFd(ffmpegBin, src, args, cancelFlag);

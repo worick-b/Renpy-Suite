@@ -43,6 +43,35 @@ static int32_t HandleInputEvent(android_app* app, AInputEvent* event) {
     return 0;
 }
 
+static bool CheckStoragePermJni(ANativeActivity* act) {
+    if (!act || !act->vm) return true;
+    JNIEnv* env = nullptr; bool att = false;
+    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return true;
+        att = true;
+    }
+    jclass cls = env->GetObjectClass(act->clazz);
+    jmethodID mid = env->GetMethodID(cls, "hasStoragePermission", "()Z");
+    jboolean ok = mid ? env->CallBooleanMethod(act->clazz, mid) : JNI_TRUE;
+    env->DeleteLocalRef(cls);
+    if (att) act->vm->DetachCurrentThread();
+    return ok == JNI_TRUE;
+}
+
+static void OpenStoragePermJni(ANativeActivity* act) {
+    if (!act || !act->vm) return;
+    JNIEnv* env = nullptr; bool att = false;
+    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return;
+        att = true;
+    }
+    jclass cls = env->GetObjectClass(act->clazz);
+    jmethodID mid = env->GetMethodID(cls, "openStoragePermission", "()V");
+    if (mid) env->CallVoidMethod(act->clazz, mid);
+    env->DeleteLocalRef(cls);
+    if (att) act->vm->DetachCurrentThread();
+}
+
 static bool InitDisplay(EngineContext& eng) {
     const std::array<EGLint, 15> attribs = {
         EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
@@ -97,35 +126,6 @@ static void TermDisplay(EngineContext& eng) {
     eng.display = EGL_NO_DISPLAY;
     eng.context = EGL_NO_CONTEXT;
     eng.surface = EGL_NO_SURFACE;
-}
-
-static bool CheckStoragePermJni(ANativeActivity* act) {
-    if (!act || !act->vm) return true;
-    JNIEnv* env = nullptr; bool att = false;
-    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return true;
-        att = true;
-    }
-    jclass cls = env->GetObjectClass(act->clazz);
-    jmethodID mid = env->GetMethodID(cls, "hasStoragePermission", "()Z");
-    jboolean ok = mid ? env->CallBooleanMethod(act->clazz, mid) : JNI_TRUE;
-    env->DeleteLocalRef(cls);
-    if (att) act->vm->DetachCurrentThread();
-    return ok == JNI_TRUE;
-}
-
-static void OpenStoragePermJni(ANativeActivity* act) {
-    if (!act || !act->vm) return;
-    JNIEnv* env = nullptr; bool att = false;
-    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
-        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return;
-        att = true;
-    }
-    jclass cls = env->GetObjectClass(act->clazz);
-    jmethodID mid = env->GetMethodID(cls, "openStoragePermission", "()V");
-    if (mid) env->CallVoidMethod(act->clazz, mid);
-    env->DeleteLocalRef(cls);
-    if (att) act->vm->DetachCurrentThread();
 }
 
 static void HandleAppCmd(android_app* app, int32_t cmd) {

@@ -75,6 +75,8 @@ static bool InitDisplay(EngineContext& eng) {
     eng.ui.ApplyTheme(KTUI::Theme::SilverFang);
     eng.ui.SetSafeAreaInsets(static_cast<int>(28.0f * density), static_cast<int>(16.0f * density));
     eng.ui.InitGLES3(eng.vg, density);
+    eng.suite.app.state.needsStoragePermission = !CheckStoragePermJni(eng.app->activity);
+    eng.suite.app.state.onRequestStoragePermission = [act = eng.app->activity]() { OpenStoragePermJni(act); };
     eng.suite.Init(eng.ui);
     eng.initialized = true;
     return true;
@@ -97,11 +99,43 @@ static void TermDisplay(EngineContext& eng) {
     eng.surface = EGL_NO_SURFACE;
 }
 
+static bool CheckStoragePermJni(ANativeActivity* act) {
+    if (!act || !act->vm) return true;
+    JNIEnv* env = nullptr; bool att = false;
+    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return true;
+        att = true;
+    }
+    jclass cls = env->GetObjectClass(act->clazz);
+    jmethodID mid = env->GetMethodID(cls, "hasStoragePermission", "()Z");
+    jboolean ok = mid ? env->CallBooleanMethod(act->clazz, mid) : JNI_TRUE;
+    env->DeleteLocalRef(cls);
+    if (att) act->vm->DetachCurrentThread();
+    return ok == JNI_TRUE;
+}
+
+static void OpenStoragePermJni(ANativeActivity* act) {
+    if (!act || !act->vm) return;
+    JNIEnv* env = nullptr; bool att = false;
+    if (act->vm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK) {
+        if (act->vm->AttachCurrentThread(&env, nullptr) != JNI_OK || !env) return;
+        att = true;
+    }
+    jclass cls = env->GetObjectClass(act->clazz);
+    jmethodID mid = env->GetMethodID(cls, "openStoragePermission", "()V");
+    if (mid) env->CallVoidMethod(act->clazz, mid);
+    env->DeleteLocalRef(cls);
+    if (att) act->vm->DetachCurrentThread();
+}
+
 static void HandleAppCmd(android_app* app, int32_t cmd) {
     auto* eng = static_cast<EngineContext*>(app->userData);
     if (!eng) return;
     if (cmd == APP_CMD_INIT_WINDOW && eng->app->window != nullptr) InitDisplay(*eng);
     else if (cmd == APP_CMD_TERM_WINDOW) TermDisplay(*eng);
+    else if (cmd == APP_CMD_RESUME && eng->initialized) {
+        eng->suite.app.state.needsStoragePermission = !CheckStoragePermJni(app->activity);
+    }
     else if (cmd == APP_CMD_WINDOW_RESIZED && eng->initialized) {
         eglQuerySurface(eng->display, eng->surface, EGL_WIDTH, &eng->width);
         eglQuerySurface(eng->display, eng->surface, EGL_HEIGHT, &eng->height);

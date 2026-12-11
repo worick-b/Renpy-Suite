@@ -1,6 +1,7 @@
 #pragma once
 
 #include <atomic>
+#include <cctype>
 #include <chrono>
 #include <filesystem>
 #include <mutex>
@@ -11,7 +12,7 @@
 #include <thread>
 #include <vector>
 
-namespace ShawarmaSuite {
+namespace WorickBSuite {
 
 namespace fs = std::filesystem;
 
@@ -33,6 +34,7 @@ struct SuiteState {
     fs::path rootLimit = "/storage/emulated/0";
     fs::path currentDir = "/storage/emulated/0/Download";
     fs::path browseTempDir = "/storage/emulated/0/Download";
+    fs::path nativeLibDir;
 
     std::atomic<bool> isBusy{false};
     std::atomic<bool> cancelRequested{false};
@@ -41,9 +43,9 @@ struct SuiteState {
     std::atomic<uint64_t> taskStartMs{0};
 
     bool convertGuiBg = false;
+    bool convertWebp1080p = false;
     int deleteCategoryIdx = 0;
     std::string activeTaskName;
-    std::string statusLine = "Pronto.";
     std::string logOutput;
     std::mutex logMutex;
 
@@ -82,9 +84,7 @@ struct SuiteState {
 
     void AppendLog(std::string_view line) {
         std::lock_guard<std::mutex> lock(logMutex);
-        if (logOutput.size() > 16384) {
-            logOutput.erase(0, 4096);
-        }
+        if (logOutput.size() > 16384) logOutput.erase(0, 4096);
         logOutput.append(line);
         logOutput.push_back('\n');
     }
@@ -105,4 +105,4 @@ struct SuiteState {
     }
 };
 
-} // namespace ShawarmaSuite
+} // namespace WorickBSuite

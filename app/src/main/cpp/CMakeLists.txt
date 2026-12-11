@@ -49,14 +49,10 @@ set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -u ANativeActivity_o
 target_link_libraries(renpy_suite
     native_app_glue android log EGL GLESv3 z m webp imagequant
     "${TP_DIR}/libjpeg-turbo/build_${ANDROID_ABI}/libjpeg.a"
-    "${FF_DIR}/lib/libavfilter.a"
-    "${FF_DIR}/lib/libavformat.a"
-    "${FF_DIR}/lib/libavcodec.a"
-    "${FF_DIR}/lib/libswscale.a"
-    "${FF_DIR}/lib/libswresample.a"
-    "${FF_DIR}/lib/libavutil.a"
-    "${FF_DIR}/lib/libvpx.a"
-    "${FF_DIR}/lib/libopus.a"
-    "${FF_DIR}/lib/libx264.a"
-    "${FF_DIR}/lib/libmp3lame.a"
+    "${FF_DIR}/lib/libavfilter.so"
+    "${FF_DIR}/lib/libavformat.so"
+    "${FF_DIR}/lib/libavcodec.so"
+    "${FF_DIR}/lib/libswscale.so"
+    "${FF_DIR}/lib/libswresample.so"
+    "${FF_DIR}/lib/libavutil.so"
 )

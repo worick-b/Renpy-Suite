@@ -1,11 +1,11 @@
 #pragma once
 
-#include "ShawarmaUI_Android.h"
-#include "ShawarmaIcons.h"
+#include "KiraThorneUI_Android.h"
+#include "KiraThoneUI_Icons.h"
 #include "SuiteCore.hpp"
 #include <algorithm>
 
-namespace ShawarmaSuite {
+namespace WorickBSuite {
 
 class SuiteApp {
 public:
@@ -15,15 +15,15 @@ public:
 
     void RenderHeader(ShawarmaUI::Context& ctx) {
         if (auto p = ctx.Panel()) {
-            std::string title = std::string(ShawarmaIcons::Gamepad) + "  SHAWARMA SUITE";
+            std::string title = std::string(KTUI_Icons::Gamepad) + "  SHAWARMA SUITE";
             ctx.TextColored(ctx.style.accent, title, true);
             ctx.SameLineRight(145).ThemeSwitcherButton(145, 32);
 
-            std::string loc = std::string(ShawarmaIcons::Folder) + "  " + state.GetDisplayLocation();
+            std::string loc = std::string(KTUI_Icons::Folder) + "  " + state.GetDisplayLocation();
             ctx.AlignText().TextColored(ctx.style.text, loc, true);
             ctx.SameLineRight(115);
             if (auto d = ctx.Disabled(state.isBusy.load())) {
-                std::string btnDir = std::string(ShawarmaIcons::Search) + " Pasta";
+                std::string btnDir = std::string(KTUI_Icons::Search) + " Pasta";
                 if (ctx.Button(btnDir, 115, 34)) {
                     state.browseTempDir = state.currentDir;
                     ctx.OpenPopup("modal_folder");
@@ -45,14 +45,14 @@ public:
                 ctx.SameLineRight(105);
                 bool cancelling = state.cancelRequested.load();
                 if (auto d = ctx.Disabled(cancelling)) {
-                    std::string cLbl = cancelling ? "Parando..." : (std::string(ShawarmaIcons::XSquare) + " Cancelar");
+                    std::string cLbl = cancelling ? "Parando..." : (std::string(KTUI_Icons::SquareX) + " Cancelar");
                     if (ctx.Button(cLbl, 105, 32, ctx.style.danger, ctx.style.buttonHover)) {
                         state.cancelRequested.store(true);
                         state.AppendLog("[!] Cancelamento solicitado...");
                     }
                 }
             } else {
-                std::string doneLbl = std::string(ShawarmaIcons::CheckCircle) + "  " + state.activeTaskName;
+                std::string doneLbl = std::string(KTUI_Icons::CheckCircle) + "  " + state.activeTaskName;
                 ctx.TextColored(ctx.style.success, doneLbl, true);
             }
             float frac = (tot > 0) ? (static_cast<float>(cur) / static_cast<float>(tot)) : 0.0f;
@@ -71,8 +71,8 @@ public:
         auto dis = ctx.Disabled(state.isBusy.load());
         ctx.SeparatorText("SCRIPTS & PROJETO");
         std::vector<std::string> r1 = {
-            std::string(ShawarmaIcons::BarChart2) + " Extensões",
-            std::string(ShawarmaIcons::Code) + " Ren. Ext. RPY"
+            std::string(KTUI_Icons::BarChart2) + " Extensões",
+            std::string(KTUI_Icons::Code) + " Ren. Ext. RPY"
         };
         int hit1 = ctx.ButtonRow(r1, 44);
         if (hit1 == 0 && onLaunchTask) onLaunchTask(TaskType::ListarExtensoes);
@@ -80,15 +80,15 @@ public:
 
         ctx.SeparatorText("PACOTES REN'PY (.RPA)");
         std::vector<std::string> r2 = {
-            std::string(ShawarmaIcons::Download) + " Extrair RPA",
-            std::string(ShawarmaIcons::Archive) + " Compactar RPA"
+            std::string(KTUI_Icons::Download) + " Extrair RPA",
+            std::string(KTUI_Icons::Archive) + " Compactar RPA"
         };
         int hit2 = ctx.ButtonRow(r2, 44);
         if (hit2 == 0 && onLaunchTask) onLaunchTask(TaskType::ExtrairRpa);
         if (hit2 == 1) ctx.OpenPopup("modal_pack_rpa");
 
         ctx.SeparatorText("MANUTENÇÃO");
-        std::string delBtn = std::string(ShawarmaIcons::Trash2) + "  Deletar Arquivos por Categoria";
+        std::string delBtn = std::string(KTUI_Icons::Trash2) + "  Deletar Arquivos por Categoria";
         if (ctx.Button(delBtn, -1, 44, ctx.style.danger, ctx.style.buttonHover)) {
             ctx.OpenPopup("modal_delete");
         }
@@ -98,22 +98,22 @@ public:
         auto dis = ctx.Disabled(state.isBusy.load());
         ctx.SeparatorText("IMAGENS (WEBP / PNG / JPG)");
         std::vector<std::string> r1 = {
-            std::string(ShawarmaIcons::Image) + " Conv. WebP",
-            std::string(ShawarmaIcons::RefreshCw) + " Restaurar WebP"
+            std::string(KTUI_Icons::Image) + " Conv. WebP",
+            std::string(KTUI_Icons::RefreshCw) + " Restaurar WebP"
         };
         int hit1 = ctx.ButtonRow(r1, 44);
         if (hit1 == 0) ctx.OpenPopup("modal_webp");
         if (hit1 == 1 && onLaunchTask) onLaunchTask(TaskType::RestaurarWebP);
 
-        std::string optBtn = std::string(ShawarmaIcons::Zap) + "  Otimizar PNG / JPG";
+        std::string optBtn = std::string(KTUI_Icons::Zap) + "  Otimizar PNG / JPG";
         if (ctx.Button(optBtn, -1, 42)) {
             if (onLaunchTask) onLaunchTask(TaskType::OtimizarImagens);
         }
 
         ctx.SeparatorText("ÁUDIO & VÍDEO (NDK NATIVO)");
         std::vector<std::string> r2 = {
-            std::string(ShawarmaIcons::Headphones) + " Conv. Áudios",
-            std::string(ShawarmaIcons::Film) + " Conv. Vídeos"
+            std::string(KTUI_Icons::Headphones) + " Conv. Áudios",
+            std::string(KTUI_Icons::Film) + " Conv. Vídeos"
         };
         int hit2 = ctx.ButtonRow(r2, 44);
         if (hit2 == 0 && onLaunchTask) onLaunchTask(TaskType::ConverterAudios);
@@ -135,7 +135,7 @@ public:
     void RenderFolderModal(ShawarmaUI::Context& ctx) {
         int modalH = std::max(340, ctx.GetLogicalHeight() - 140);
         if (auto m = ctx.Modal("modal_folder", 360, modalH)) {
-            std::string hdr = std::string(ShawarmaIcons::Folder) + "  " + state.browseTempDir.filename().string();
+            std::string hdr = std::string(KTUI_Icons::Folder) + "  " + state.browseTempDir.filename().string();
             ctx.TextColored(ctx.style.accent, hdr, true);
             ctx.Separator();
 
@@ -145,7 +145,7 @@ public:
                 fs::path lim = fs::weakly_canonical(state.rootLimit, ec);
                 fs::path cur = fs::weakly_canonical(state.browseTempDir, ec);
                 if (cur != lim && cur.has_parent_path()) {
-                    std::string backLbl = std::string(ShawarmaIcons::ChevronLeft) + "  Voltar (..)";
+                    std::string backLbl = std::string(KTUI_Icons::ChevronLeft) + "  Voltar (..)";
                     if (ctx.SelectableRow(backLbl, "", false, 40)) state.browseTempDir = cur.parent_path();
                 }
                 std::vector<fs::path> dirs;
@@ -158,13 +158,13 @@ public:
                 std::sort(dirs.begin(), dirs.end());
                 for (size_t i = 0; i < dirs.size(); ++i) {
                     auto scopeId = ctx.ID(static_cast<int>(i));
-                    std::string rowLbl = std::string(ShawarmaIcons::Folder) + "  " + dirs.at(i).filename().string();
+                    std::string rowLbl = std::string(KTUI_Icons::Folder) + "  " + dirs.at(i).filename().string();
                     if (ctx.SelectableRow(rowLbl, "", false, 40)) state.browseTempDir = dirs.at(i);
                 }
             }
             std::vector<std::string> actions = {
-                std::string(ShawarmaIcons::CheckCircle) + " Definir",
-                std::string(ShawarmaIcons::XSquare) + " Cancelar"
+                std::string(KTUI_Icons::CheckCircle) + " Definir",
+                std::string(KTUI_Icons::XSquare) + " Cancelar"
             };
             int hit = ctx.ButtonRow(actions, 38);
             if (hit == 0) {
@@ -214,9 +214,9 @@ public:
         RenderProgress(ctx);
 
         std::vector<std::string> tabs = {
-            std::string(ShawarmaIcons::Folder) + " Arquivos",
-            std::string(ShawarmaIcons::Film) + " Mídia",
-            std::string(ShawarmaIcons::Terminal) + " Console"
+            std::string(KTUI_Icons::Folder) + " Arquivos",
+            std::string(KTUI_Icons::Film) + " Mídia",
+            std::string(KTUI_Icons::Terminal) + " Console"
         };
         ctx.TabBar(activeTab, tabs, 40);
 
@@ -231,4 +231,4 @@ public:
     }
 };
 
-} // namespace ShawarmaSuite
+} // namespace WorickBSuite

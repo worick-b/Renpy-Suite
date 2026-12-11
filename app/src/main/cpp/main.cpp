@@ -27,6 +27,8 @@ struct EngineState {
     jmethodID midHasPerm = nullptr;
     jmethodID midOpenPerm = nullptr;
     jmethodID midCopyClipboard = nullptr;
+    jmethodID midOpenUrl = nullptr;
+    jmethodID midCheckUpdate = nullptr;
     int width = 0;
     int height = 0;
 };
@@ -54,6 +56,17 @@ void WithJNIEnv(Fn&& fn) {
     if (attached) g_eng.jvm->DetachCurrentThread();
 }
 
+void CallVoidStringMethodJNI(jmethodID mid, const std::string& str) {
+    if (!mid) return;
+    WithJNIEnv([&](JNIEnv* env) {
+        jstring jStr = env->NewStringUTF(str.c_str());
+        if (jStr) {
+            env->CallVoidMethod(g_eng.activityObj, mid, jStr);
+            env->DeleteLocalRef(jStr);
+        }
+    });
+}
+
 void OnRequestRedrawJNI() {
     if (g_eng.midRequestRender) {
         WithJNIEnv([](JNIEnv* env) { env->CallVoidMethod(g_eng.activityObj, g_eng.midRequestRender); });
@@ -76,105 +89,17 @@ void OpenStoragePermJNI() {
     }
 }
 
-void CopyClipboardJNI(const std::string& text) {
-    if (g_eng.midCopyClipboard) {
-        WithJNIEnv([&](JNIEnv* env) {
-            jstring jStr = env->NewStringUTF(text.c_str());
-            if (jStr) {
-                env->CallVoidMethod(g_eng.activityObj, g_eng.midCopyClipboard, jStr);
-                env->DeleteLocalRef(jStr);
-            }
-        });
-    }
+void SaveSuiteConfig() {
+    if (g_eng.suite.app.state.configFilePath.empty()) return;
+    g_eng.ui.SetConfigStr("last_dir", g_eng.suite.app.state.currentDir.string());
+    g_eng.ui.SaveConfig(g_eng.suite.app.state.configFilePath);
 }
 
 void ReleaseNativeResources(JNIEnv* env) {
-    if (g_eng.vg) {
-        nvgDeleteGLES3(g_eng.vg);
-        g_eng.vg = nullptr;
-    }
-    if (env && g_eng.activityObj) {
-        env->DeleteGlobalRef(g_eng.activityObj);
-        g_eng.activityObj = nullptr;
-    }
-    g_eng.midRequestRender = nullptr;
-    g_eng.midHasPerm = nullptr;
-    g_eng.midOpenPerm = nullptr;
-    g_eng.midCopyClipboard = nullptr;
+    if (g_eng.vg) { nvgDeleteGLES3(g_eng.vg); g_eng.vg = nullptr; }
+    if (env && g_eng.activityObj) { env->DeleteGlobalRef(g_eng.activityObj); g_eng.activityObj = nullptr; }
+    g_eng.midRequestRender = nullptr; g_eng.midHasPerm = nullptr; g_eng.midOpenPerm = nullptr;
+    g_eng.midCopyClipboard = nullptr; g_eng.midOpenUrl = nullptr; g_eng.midCheckUpdate = nullptr;
 }
 
 } // namespace
-
-extern "C" {
-
-JNIEXPORT void JNICALL
-Java_com_worickb_renpysuite_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jfloat density) {
-    if (!env || !thiz) return;
-    ReleaseNativeResources(env);
-
-    env->GetJavaVM(&g_eng.jvm);
-    g_eng.activityObj = env->NewGlobalRef(thiz);
-
-    if (jclass cls = env->GetObjectClass(thiz)) {
-        g_eng.midRequestRender = env->GetMethodID(cls, "requestRenderFromNative", "()V");
-        g_eng.midHasPerm       = env->GetMethodID(cls, "hasStoragePermission", "()Z");
-        g_eng.midOpenPerm      = env->GetMethodID(cls, "openStoragePermission", "()V");
-        g_eng.midCopyClipboard = env->GetMethodID(cls, "copyToClipboard", "(Ljava/lang/String;)V");
-        env->DeleteLocalRef(cls);
-        if (env->ExceptionCheck()) env->ExceptionClear();
-    }
-
-    g_eng.vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
-    g_eng.ui.ApplyTheme(KTUI::Theme::SilverFang);
-    g_eng.ui.InitGLES3(g_eng.vg, density);
-    g_eng.ui.onRequestRedraw = OnRequestRedrawJNI;
-
-    g_eng.suite.app.state.needsStoragePermission = !CheckStoragePermJNI();
-    g_eng.suite.app.state.onRequestStoragePermission = OpenStoragePermJNI;
-    g_eng.suite.app.state.onCopyClipboard = CopyClipboardJNI;
-    g_eng.suite.Init(g_eng.ui);
-}
-
-JNIEXPORT void JNICALL
-Java_com_worickb_renpysuite_MainActivity_nativeDestroy(JNIEnv* env, jobject) {
-    ReleaseNativeResources(env);
-}
-
-JNIEXPORT void JNICALL
-Java_com_worickb_renpysuite_MainActivity_nativeResize(JNIEnv*, jobject, jint w, jint h, jint topInset, jint bottomInset) {
-    g_eng.width = w;
-    g_eng.height = h;
-    g_eng.ui.SetSafeAreaInsets(topInset, bottomInset);
-}
-
-JNIEXPORT jint JNICALL
-Java_com_worickb_renpysuite_MainActivity_nativeRender(JNIEnv*, jobject) {
-    if (g_eng.width <= 0 || g_eng.height <= 0 || !g_eng.vg) return 0;
-
-    if (g_eng.suite.app.state.needsStoragePermission && CheckStoragePermJNI()) {
-        g_eng.suite.app.state.needsStoragePermission = false;
-    }
-
-    g_eng.ui.BeginFrame(g_eng.width, g_eng.height);
-    if (g_eng.ui.safeAreaTop > 0) {
-        int topDp = static_cast<int>(static_cast<float>(g_eng.ui.safeAreaTop) / std::max(0.01f, g_eng.ui.dpiScale));
-        if (topDp > 0) g_eng.ui.Spacing(topDp);
-    }
-    g_eng.suite.app.Render(g_eng.ui);
-    g_eng.ui.EndFrame();
-
-    return g_eng.suite.app.state.isBusy.load() ? 16 : static_cast<jint>(g_eng.ui.GetNextFrameDelayMs());
-}
-
-JNIEXPORT void JNICALL
-Java_com_worickb_renpysuite_MainActivity_nativeTouch(JNIEnv*, jobject, jint action, jint x, jint y) {
-    switch (static_cast<TouchAction>(action)) {
-        case TouchAction::Down: g_eng.ui.OnTouchDown(x, y); break;
-        case TouchAction::Up:   g_eng.ui.OnTouchUp(x, y);   break;
-        case TouchAction::Move: g_eng.ui.OnTouchMove(x, y); break;
-        default: break;
-    }
-}
-
-} // extern "C"
-

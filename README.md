@@ -13,5 +13,5 @@
 | **Video Optimization** | In-memory transcoding (`FFmpeg 8.1 FOSS` + `libvpx` + `libopus`) to VP9 (`CRF 38`, capped at 1080p / 30fps) + Opus audio (`32 kbps`), skipping already-optimized `.webm` files. |
 | **Image & Audio Tools** | Batch WebP conversion/restoration (`libwebp`), PNG/JPG optimization (`libimagequant` + `libjpeg-turbo`), and native audio transcoding (`libopus` / `libmp3lame`). |
 | **Project Maintenance** | Lists file extensions, batch-renames `.rpy` scripts, cleans empty directories, and deletes files by category (`.rpy`, `.rpyc`, audio, or video). |
-| **Architectures** | Compiled for `arm64-v8a` and `armeabi-v7a` (Android API 29+ / Target SDK 34). |
+| **Architectures** | Compiled for `Android 9+`. |
 | **Disclaimer** | `A personal project, don't expect a dev master blaster (12" Version)`. |

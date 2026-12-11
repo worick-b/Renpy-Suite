@@ -88,13 +88,16 @@ jobs:
           open("app/src/main/AndroidManifest.xml", "w").write(xml)
           '
 
+      - name: Setup Gradle com Cache
+        uses: gradle/actions/setup-gradle@v4
+
       - name: Compilar e Assinar APK Release
         run: |
           cat << 'EOF' > gradle.properties
           android.useAndroidX=false
           android.enableJetifier=false
           org.gradle.jvmargs=-Xmx2048m -Dfile.encoding=UTF-8
-          org.gradle.parallel=true
+          org.gradle.parallel=false
           org.gradle.caching=true
           EOF
 

@@ -24,45 +24,27 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
-      - name: Puxar dependências C/C++ (UI, WebP, Áudio e Vídeo)
+      - name: Puxar KiraThorneUI, Imagens (WebP/PNG/JPG) e FFmpeg FOSS
         run: |
-          sudo apt-get update && sudo apt-get install -y yasm nasm autoconf automake libtool pkg-config
+          sudo apt-get update && sudo apt-get install -y nasm unzip curl
           GH="https://github.com"
           git clone --depth 1 "$GH/worick-b/KiraThorneUI" kirathorne_ui_src
           mkdir -p include third_party
           find kirathorne_ui_src/include -type f -iname "kirathorneui*.h" -exec cp {} include/ \;
           cp -r kirathorne_ui_src/third_party/nanovg third_party/
           rm -rf kirathorne_ui_src
-          git clone --depth 1 --branch v1.4.0 "$GH/webmproject/libwebp" third_party/libwebp
-          git clone --depth 1 "$GH/mackron/dr_libs" third_party/dr_libs
-          git clone --depth 1 --branch v1.3.5 "$GH/xiph/ogg" third_party/libogg
-          git clone --depth 1 --branch v1.3.7 "$GH/xiph/vorbis" third_party/libvorbis
-          git clone --depth 1 --branch v1.5.2 "https://xiph.org" third_party/libopus
-          git clone --depth 1 --branch v0.12 "$GH/xiph/opusfile" third_party/opusfile
-          git clone --depth 1 --branch v1.1.1 "$GH/xiph/theora" third_party/libtheora
-          git clone --depth 1 --branch v1.14.1 "$GH/webmproject/libvpx/" third_party/libvpx
-          git clone --depth 1 "$GH/webmproject/libwebm/" third_party/libwebm
-          git clone --depth 1 --branch v2.4.1 "$GH/cisco/openh264" third_party/openh264
-          git clone --depth 1 "$GH/lieff/minimp4" third_party/minimp4
-          git clone --depth 1 --filter=blob:none --sparse "$GH/Rockbox/rockbox" third_party/rockbox_wma
-          cd third_party/rockbox_wma
-          git sparse-checkout set --no-cone /lib/rbcodec/codecs/libwma/* /lib/rbcodec/codecs/libasf/* /lib/rbcodec/codecs/*.h /lib/rbcodec/*.h /lib/rbcodec/codecs/lib/*
-          cd ../..
 
-      - name: Compilar libvpx e openh264 (arm64-v8a / armeabi-v7a)
-        run: |
-          NDK_DIR="${ANDROID_NDK_LATEST_HOME:-$(ls -d $ANDROID_HOME/ndk/* | sort -V | tail -n 1)}"
-          NDK_BIN="$NDK_DIR/toolchains/llvm/prebuilt/linux-x86_64/bin"
-          export PATH="$NDK_BIN:$PATH"
+          git clone --depth 1 --branch v1.4.0 "$GH/webmproject/libwebp" third_party/libwebp
+          git clone --depth 1 --branch 2.18.0 "$GH/ImageOptim/libimagequant" third_party/libimagequant
+          git clone --depth 1 --branch 3.0.4 "$GH/libjpeg-turbo/libjpeg-turbo" third_party/libjpeg-turbo
+
+          FF_REL="$GH/worick-b/FFmpeg-Android-FOSS/releases/latest/download"
           for ABI in arm64-v8a armeabi-v7a; do
-            if [ "$ABI" = "arm64-v8a" ]; then VPX_TGT="arm64-android-gcc"; OH_ARCH="arm64"; HOST="aarch64-linux-android"; else VPX_TGT="armv7-android-gcc"; OH_ARCH="arm"; HOST="armv7a-linux-androideabi"; fi
-            mkdir -p third_party/libvpx/build_$ABI && cd third_party/libvpx/build_$ABI
-            CC=${HOST}24-clang CXX=${HOST}24-clang++ AS="${HOST}24-clang -c" AR=llvm-ar RANLIB=llvm-ranlib STRIP=llvm-strip ../configure --target=$VPX_TGT --enable-pic --disable-examples --disable-tools --disable-docs --disable-unit-tests --enable-vp8 --enable-vp9 --enable-realtime-only
-            make -j$(nproc) && cd ../../..
-            mkdir -p third_party/openh264/build_$ABI
-            make -C third_party/openh264 OS=android NDKROOT="$NDK_DIR" TARGET=android-24 ARCH=$OH_ARCH clean
-            make -C third_party/openh264 OS=android NDKROOT="$NDK_DIR" TARGET=android-24 ARCH=$OH_ARCH libopenh264.a -j$(nproc)
-            cp third_party/openh264/libopenh264.a third_party/openh264/build_$ABI/
+            mkdir -p "app/src/main/jniLibs/$ABI"
+            curl -L "$FF_REL/FFmpeg-8.1-FOSS-$ABI.zip" -o "ff_$ABI.zip"
+            unzip -j "ff_$ABI.zip" "*.so" -d "app/src/main/jniLibs/$ABI/"
+            chmod +x "app/src/main/jniLibs/$ABI/"*.so
+            rm -f "ff_$ABI.zip"
           done
 
       - name: Garantir AndroidManifest.xml válido
@@ -80,6 +62,7 @@ jobs:
               <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
               <application
                   android:allowBackup="true"
+                  android:extractNativeLibs="true"
                   android:label="@string/app_name"
                   android:requestLegacyExternalStorage="true"
                   android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
@@ -105,15 +88,12 @@ jobs:
           gradle wrapper --gradle-version 8.5 --no-daemon
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
-
           rm -f release.keystore aligned.apk
           keytool -genkeypair -v -keystore release.keystore -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 10000 \
             -storepass android -keypass android -dname "CN=Android Debug,O=Android,C=US"
-
           BUILD_TOOLS=$(ls -d "$ANDROID_HOME/build-tools/"* | sort -V | tail -n 1)
           UNSIGNED_APK="app/build/outputs/apk/release/app-release-unsigned.apk"
           SIGNED_APK="app/build/outputs/apk/release/Worick-B-Renpy-Suite-v1.0.0.apk"
-
           "$BUILD_TOOLS/zipalign" -f -p 4 "$UNSIGNED_APK" aligned.apk
           "$BUILD_TOOLS/apksigner" sign --ks release.keystore --ks-pass pass:android --key-pass pass:android --out "$SIGNED_APK" aligned.apk
 
@@ -136,22 +116,17 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           merge-multiple: true
-
       - name: Gerar checksum SHA256
         run: sha256sum Worick-B-Renpy-Suite-v1.0.0.apk > sha256sums.txt
-
       - name: Gerar comprovante de origem (Attestation)
         uses: actions/attest@v4
         with:
           subject-path: 'Worick-B-Renpy-Suite-v1.0.0.apk'
-
       - name: Publicar APK na Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: v1.0.0
           name: "Build"
-          body: |
-            Worick-B Renpy Suite.
           files: |
             Worick-B-Renpy-Suite-v1.0.0.apk
             sha256sums.txt

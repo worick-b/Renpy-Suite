@@ -166,7 +166,7 @@ public:
     }
 
     static void RunConvertAudios(SuiteState& state) {
-        state.activeTaskName = "Convertendo Áudios (Opus 32k)";
+        state.activeTaskName = "Convertendo Áudios";
         const std::unordered_set<std::string> targetExts = {".mp3", ".wav", ".wma", ".ogg", ".opus"};
         std::vector<fs::path> audios;
         std::error_code ec;
@@ -179,9 +179,9 @@ public:
         }
         int total = static_cast<int>(audios.size());
         state.progressTotal.store(total); state.progressCurrent.store(0);
-        if (total == 0) { state.AppendLog("[-] Nenhum áudio encontrado."); return; }
+        if (total == 0) { state.AppendLog("Nenhum áudio encontrado."); return; }
 
-        state.AppendLog("[+] Total Áudios: " + std::to_string(total) + ". Re-encodando na RAM (Opus 32k)...");
+        state.AppendLog("Total Áudios: " + std::to_string(total));
         std::atomic<size_t> nextIdx{0}; std::atomic<int> okCount{0};
         auto worker = [&]() {
             state.ApplyEfficiencyHardwareLimits(); std::error_code localEc;
@@ -208,7 +208,7 @@ public:
         std::vector<std::thread> pool;
         for (int t = 0; t < 4; ++t) pool.emplace_back(worker);
         for (auto& th : pool) if (th.joinable()) th.join();
-        state.AppendLog(state.cancelRequested.load() ? "[!] Áudios cancelados." : ("[✓] Áudios concluídos: " + std::to_string(okCount.load()) + "/" + std::to_string(total)));
+        state.AppendLog(state.cancelRequested.load() ? "Áudios Cancelados." : ("Áudios Concluídos: " + std::to_string(okCount.load()) + "/" + std::to_string(total)));
     }
 };
 

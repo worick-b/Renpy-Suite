@@ -76,7 +76,7 @@ public:
     }
 
     static void RunConvertToWebP(SuiteState& state) {
-        state.activeTaskName = "Convertendo para WebP";
+        state.activeTaskName = "Converter WebP";
         const std::unordered_set<std::string> targetExts = {".png", ".jpg", ".jpeg"};
         std::vector<fs::path> images;
         std::error_code ec;
@@ -94,9 +94,9 @@ public:
         }
         int total = static_cast<int>(images.size());
         state.progressTotal.store(total); state.progressCurrent.store(0);
-        if (total == 0) { state.AppendLog("[-] Nenhuma imagem PNG/JPG encontrada."); return; }
+        if (total == 0) { state.AppendLog("Nenhuma imagem PNG/JPG encontrada."); return; }
 
-        state.AppendLog("[+] Total Imagens: " + std::to_string(total) + ". Convertendo para WebP...");
+        state.AppendLog("Total Imagens: " + std::to_string(total) + ". Convertendo para WebP");
         std::atomic<size_t> nextIdx{0}; std::atomic<int> okCount{0};
         bool limit1080p = state.convertWebp1080p;
 
@@ -132,7 +132,7 @@ public:
         std::vector<std::thread> pool;
         for (int t = 0; t < 4; ++t) pool.emplace_back(worker);
         for (auto& th : pool) if (th.joinable()) th.join();
-        state.AppendLog("[✓] WebP concluído: " + std::to_string(okCount.load()) + "/" + std::to_string(total));
+        state.AppendLog("Concluído: " + std::to_string(okCount.load()) + "/" + std::to_string(total));
     }
 
     static void WriteMemoryCallback(void* context, void* data, int size) {
@@ -151,7 +151,7 @@ public:
         }
         int total = static_cast<int>(webpFiles.size());
         state.progressTotal.store(total); state.progressCurrent.store(0);
-        if (total == 0) { state.AppendLog("[-] Nenhum .webp encontrado."); return; }
+        if (total == 0) { state.AppendLog("Nenhum webp encontrado."); return; }
 
         std::atomic<size_t> nextIdx{0}; std::atomic<int> okCount{0};
         auto worker = [&]() {
@@ -184,7 +184,7 @@ public:
         std::vector<std::thread> pool;
         for (int t = 0; t < 4; ++t) pool.emplace_back(worker);
         for (auto& th : pool) if (th.joinable()) th.join();
-        state.AppendLog("[✓] Restauração concluída: " + std::to_string(okCount.load()) + "/" + std::to_string(total));
+        state.AppendLog("Concluído: " + std::to_string(okCount.load()) + "/" + std::to_string(total));
     }
 
     static void AppendPngChunk(ByteBuffer& png, const std::array<char, 4>& tag, const ByteBuffer& data) {
@@ -283,7 +283,7 @@ public:
         }
         int total = static_cast<int>(images.size());
         state.progressTotal.store(total); state.progressCurrent.store(0);
-        if (total == 0) { state.AppendLog("[-] Nenhuma imagem PNG/JPG encontrada."); return; }
+        if (total == 0) { state.AppendLog("Nenhuma imagem PNG/JPG encontrada."); return; }
 
         std::atomic<size_t> nextIdx{0}; std::atomic<int> okCount{0};
         auto worker = [&]() {
@@ -305,7 +305,7 @@ public:
         std::vector<std::thread> pool;
         for (int t = 0; t < 4; ++t) pool.emplace_back(worker);
         for (auto& th : pool) if (th.joinable()) th.join();
-        state.AppendLog("[✓] Otimização concluída: " + std::to_string(okCount.load()) + "/" + std::to_string(total));
+        state.AppendLog("Concluído: " + std::to_string(okCount.load()) + "/" + std::to_string(total));
     }
 };
 

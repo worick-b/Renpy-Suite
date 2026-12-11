@@ -103,3 +103,118 @@ void ReleaseNativeResources(JNIEnv* env) {
 }
 
 } // namespace
+
+extern "C" {
+
+JNIEXPORT void JNICALL
+Java_com_worickb_renpysuite_MainActivity_nativeInit(JNIEnv* env, jobject thiz, jfloat density, jstring jCfgPath) {
+    if (!env || !thiz) return;
+    ReleaseNativeResources(env);
+
+    env->GetJavaVM(&g_eng.jvm);
+    g_eng.activityObj = env->NewGlobalRef(thiz);
+
+    if (jCfgPath) {
+        if (const char* utf = env->GetStringUTFChars(jCfgPath, nullptr)) {
+            g_eng.suite.app.state.configFilePath = utf;
+            env->ReleaseStringUTFChars(jCfgPath, utf);
+        }
+    }
+
+    if (jclass cls = env->GetObjectClass(thiz)) {
+        g_eng.midRequestRender = env->GetMethodID(cls, "requestRenderFromNative", "()V");
+        g_eng.midHasPerm       = env->GetMethodID(cls, "hasStoragePermission", "()Z");
+        g_eng.midOpenPerm      = env->GetMethodID(cls, "openStoragePermission", "()V");
+        g_eng.midCopyClipboard = env->GetMethodID(cls, "copyToClipboard", "(Ljava/lang/String;)V");
+        g_eng.midOpenUrl       = env->GetMethodID(cls, "openUrl", "(Ljava/lang/String;)V");
+        g_eng.midCheckUpdate   = env->GetMethodID(cls, "checkGitHubUpdate", "(Ljava/lang/String;)V");
+        env->DeleteLocalRef(cls);
+        if (env->ExceptionCheck()) env->ExceptionClear();
+    }
+
+    g_eng.vg = nvgCreateGLES3(NVG_ANTIALIAS | NVG_STENCIL_STROKES);
+    g_eng.ui.ApplyTheme(KTUI::Theme::SilverFang);
+    if (!g_eng.suite.app.state.configFilePath.empty()) {
+        g_eng.ui.LoadConfig(g_eng.suite.app.state.configFilePath);
+        std::string savedDir = g_eng.ui.GetConfigStr("last_dir");
+        if (!savedDir.empty()) g_eng.suite.app.state.currentDir = savedDir;
+    }
+    g_eng.ui.InitGLES3(g_eng.vg, density);
+    g_eng.ui.onRequestRedraw = OnRequestRedrawJNI;
+
+    auto& st = g_eng.suite.app.state;
+    st.needsStoragePermission = !CheckStoragePermJNI();
+    st.onRequestStoragePermission = OpenStoragePermJNI;
+    st.onCopyClipboard = [](const std::string& t) { CallVoidStringMethodJNI(g_eng.midCopyClipboard, t); };
+    st.onOpenUrl = [](const std::string& u) { CallVoidStringMethodJNI(g_eng.midOpenUrl, u); };
+    st.onCheckUpdate = [](const std::string& v) { CallVoidStringMethodJNI(g_eng.midCheckUpdate, v); };
+    st.onSaveConfig = SaveSuiteConfig;
+    g_eng.suite.Init(g_eng.ui);
+}
+
+JNIEXPORT void JNICALL
+Java_com_worickb_renpysuite_MainActivity_nativeUpdateResult(JNIEnv* env, jobject, jstring jTag, jstring jUrl, jboolean jNewer, jboolean jErr) {
+    auto& st = g_eng.suite.app.state;
+    st.checkingUpdate = false;
+    std::string tag, url;
+    if (jTag) {
+        if (const char* u = env->GetStringUTFChars(jTag, nullptr)) { tag = u; env->ReleaseStringUTFChars(jTag, u); }
+    }
+    if (jUrl) {
+        if (const char* u = env->GetStringUTFChars(jUrl, nullptr)) { url = u; env->ReleaseStringUTFChars(jUrl, u); }
+    }
+    if (jErr == JNI_TRUE) {
+        st.updateAvailable = false;
+        st.updateStatusText = "Sem conexão / Erro";
+        g_eng.ui.Toast("Falha ao verificar atualização.", g_eng.ui.style.danger, 2500);
+    } else if (jNewer == JNI_TRUE) {
+        st.updateAvailable = true;
+        if (!url.empty()) st.latestReleaseUrl = url;
+        st.updateStatusText = "Nova versão: " + tag;
+        g_eng.ui.Toast("Nova versão disponível: " + tag, g_eng.ui.style.success, 3000);
+    } else {
+        st.updateAvailable = false;
+        st.updateStatusText = "Atualizado (v" + st.appVersion + ")";
+        g_eng.ui.Toast("Você já está na versão mais recente!", g_eng.ui.style.success, 2500);
+    }
+}
+
+JNIEXPORT void JNICALL
+Java_com_worickb_renpysuite_MainActivity_nativeDestroy(JNIEnv* env, jobject) {
+    SaveSuiteConfig();
+    ReleaseNativeResources(env);
+}
+
+JNIEXPORT void JNICALL
+Java_com_worickb_renpysuite_MainActivity_nativeResize(JNIEnv*, jobject, jint w, jint h, jint topInset, jint bottomInset) {
+    g_eng.width = w; g_eng.height = h;
+    g_eng.ui.SetSafeAreaInsets(topInset, bottomInset);
+}
+
+JNIEXPORT jint JNICALL
+Java_com_worickb_renpysuite_MainActivity_nativeRender(JNIEnv*, jobject) {
+    if (g_eng.width <= 0 || g_eng.height <= 0 || !g_eng.vg) return 0;
+    if (g_eng.suite.app.state.needsStoragePermission && CheckStoragePermJNI()) {
+        g_eng.suite.app.state.needsStoragePermission = false;
+    }
+    g_eng.ui.BeginFrame(g_eng.width, g_eng.height);
+    if (g_eng.ui.safeAreaTop > 0) {
+        int topDp = static_cast<int>(static_cast<float>(g_eng.ui.safeAreaTop) / std::max(0.01f, g_eng.ui.dpiScale));
+        if (topDp > 0) g_eng.ui.Spacing(topDp);
+    }
+    g_eng.suite.app.Render(g_eng.ui);
+    g_eng.ui.EndFrame();
+    return g_eng.suite.app.state.isBusy.load() ? 16 : static_cast<jint>(g_eng.ui.GetNextFrameDelayMs());
+}
+
+JNIEXPORT void JNICALL
+Java_com_worickb_renpysuite_MainActivity_nativeTouch(JNIEnv*, jobject, jint action, jint x, jint y) {
+    switch (static_cast<TouchAction>(action)) {
+        case TouchAction::Down: g_eng.ui.OnTouchDown(x, y); break;
+        case TouchAction::Up:   g_eng.ui.OnTouchUp(x, y);   break;
+        case TouchAction::Move: g_eng.ui.OnTouchMove(x, y); break;
+        default: break;
+    }
+}
+
+} // extern "C"

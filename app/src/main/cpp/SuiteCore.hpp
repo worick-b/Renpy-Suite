@@ -51,7 +51,7 @@ struct SuiteState {
     std::string configFilePath;
     std::string appVersion = "1.0.0";
     std::string updateStatusText = "Toque para checar";
-    std::string latestReleaseUrl = "https://github.com";
+    std::string latestReleaseUrl = std::string("https://github.com") + "/worick-b/Renpy-Suite/releases";
     bool checkingUpdate = false;
     bool updateAvailable = false;
 

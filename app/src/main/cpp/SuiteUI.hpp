@@ -54,7 +54,7 @@ public:
                     std::string cLbl = cancelling ? "Parando" : (std::string(KTUI_Icons::SquareX) + " Cancelar");
                     if (ctx.Button(cLbl, 105, 32, ctx.style.danger, ctx.style.buttonHover)) {
                         state.cancelRequested.store(true);
-                        state.AppendLog("[!] Cancelamento solicitado");
+                        state.AppendLog("Cancelando");
                     }
                 }
             } else {
@@ -253,7 +253,7 @@ public:
             ctx.Separator();
             if (auto c = ctx.Child("lic_list", -1, 235, true)) {
                 ctx.Text("Worick B. Ren'Py Suite", true);
-                ctx.TextSmall("Suíte nativa C++17 para otimização de jogos Ren'Py.", ctx.style.textDim);
+                ctx.TextSmall("Suíte otimização de jogos Ren'Py.", ctx.style.textDim);
                 ctx.Spacing(4);
                 ctx.KeyValue("FFmpeg 8.1", "GNU GPLv2+ (x264 / VP9 / Opus / MP3)", ctx.style.accent);
                 ctx.KeyValue("libvpx & libopus", "BSD 3-Clause License", ctx.style.text);

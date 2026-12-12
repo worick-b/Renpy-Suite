@@ -84,6 +84,8 @@ public:
             if (ec) { ec.clear(); continue; }
             if (!it->is_regular_file(ec)) continue;
             if (targetExts.find(FileTools::ToLower(it->path().extension().string())) == targetExts.end()) continue;
+            std::string stem = FileTools::ToLower(it->path().stem().string());
+            if (stem.rfind("presplash", 0) == 0 || stem.rfind("android-presplash", 0) == 0) continue;
             if (!state.convertGuiBg) {
                 std::string gp = FileTools::ToLower(it->path().generic_string());
                 std::string fn = FileTools::ToLower(it->path().filename().string());

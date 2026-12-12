@@ -248,7 +248,7 @@ public:
             }
         }
         if (auto m = ctx.Modal("modal_licenses", 345, 365)) {
-            std::string hdr = std::string(KTUI_Icons::Info) + "  LICENÇAS & SOBRE (v" + state.appVersion + ")";
+            std::string hdr = std::string(KTUI_Icons::Info) + "  LICENÇAS & SOBRE";
             ctx.TextColored(ctx.style.accent, hdr, true);
             ctx.Separator();
             if (auto c = ctx.Child("lic_list", -1, 235, true)) {
@@ -344,7 +344,7 @@ public:
 
             ctx.SeparatorText("SOBRE");
             std::string licLbl = std::string(KTUI_Icons::Info) + " Licenças & Créditos";
-            if (ctx.SelectableRow(licLbl, false, 40)) {
+            if (ctx.SelectableRow(licLbl, "", false, 40)) {
                 sideMenuOpen = false;
                 ctx.OpenPopup("modal_licenses");
             }

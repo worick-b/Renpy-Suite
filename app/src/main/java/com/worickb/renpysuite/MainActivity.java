@@ -16,6 +16,7 @@ import android.os.Environment;
 import android.provider.Settings;
 import android.view.MotionEvent;
 import android.view.WindowInsets;
+import android.view.WindowManager;
 
 import java.io.BufferedReader;
 import java.io.InputStreamReader;
@@ -107,6 +108,16 @@ public class MainActivity extends Activity {
         if (glView != null) glView.requestRender();
     }
 
+    public void setKeepScreenOn(final boolean keepOn) {
+        runOnUiThread(() -> {
+            if (keepOn) {
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            } else {
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            }
+        });
+    }
+
     public boolean hasStoragePermission() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             return Environment.isExternalStorageManager();
@@ -154,8 +165,7 @@ public class MainActivity extends Activity {
             try {
                 String apiBase = "https://github.com";
                 String webBase = "https://github.com";
-                URL url = new URL(apiBase + "/worick-b/Renpy-Suite/releases/latest");
-
+                URL url = new URL(apiBase + "/repos/worick-b/Renpy-Suite/releases/latest");
                 conn = (HttpURLConnection) url.openConnection();
                 conn.setRequestMethod("GET");
                 conn.setRequestProperty("Accept", "application/vnd.github+json");

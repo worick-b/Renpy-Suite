@@ -5,7 +5,6 @@
 #include <jni.h>
 #include <GLES3/gl3.h>
 #include "nanovg.h"
-#define NANOVG_GLES3_IMPLEMENTATION
 #include "nanovg_gl.h"
 #include "SuiteDispatcher.hpp"
 
@@ -24,6 +23,7 @@ struct EngineState {
     JavaVM* jvm = nullptr;
     jobject activityObj = nullptr;
     jmethodID midRequestRender = nullptr;
+    jmethodID midKeepScreenOn = nullptr;
     jmethodID midHasPerm = nullptr;
     jmethodID midOpenPerm = nullptr;
     jmethodID midCopyClipboard = nullptr;
@@ -31,6 +31,7 @@ struct EngineState {
     jmethodID midCheckUpdate = nullptr;
     int width = 0;
     int height = 0;
+    bool lastBusyState = false;
 };
 
 EngineState g_eng{};
@@ -98,8 +99,9 @@ void SaveSuiteConfig() {
 void ReleaseNativeResources(JNIEnv* env) {
     if (g_eng.vg) { nvgDeleteGLES3(g_eng.vg); g_eng.vg = nullptr; }
     if (env && g_eng.activityObj) { env->DeleteGlobalRef(g_eng.activityObj); g_eng.activityObj = nullptr; }
-    g_eng.midRequestRender = nullptr; g_eng.midHasPerm = nullptr; g_eng.midOpenPerm = nullptr;
-    g_eng.midCopyClipboard = nullptr; g_eng.midOpenUrl = nullptr; g_eng.midCheckUpdate = nullptr;
+    g_eng.midRequestRender = nullptr; g_eng.midKeepScreenOn = nullptr; g_eng.midHasPerm = nullptr;
+    g_eng.midOpenPerm = nullptr; g_eng.midCopyClipboard = nullptr; g_eng.midOpenUrl = nullptr;
+    g_eng.midCheckUpdate = nullptr; g_eng.lastBusyState = false;
 }
 
 } // namespace
@@ -123,6 +125,7 @@ Java_com_worickb_renpysuite_MainActivity_nativeInit(JNIEnv* env, jobject thiz, j
 
     if (jclass cls = env->GetObjectClass(thiz)) {
         g_eng.midRequestRender = env->GetMethodID(cls, "requestRenderFromNative", "()V");
+        g_eng.midKeepScreenOn  = env->GetMethodID(cls, "setKeepScreenOn", "(Z)V");
         g_eng.midHasPerm       = env->GetMethodID(cls, "hasStoragePermission", "()Z");
         g_eng.midOpenPerm      = env->GetMethodID(cls, "openStoragePermission", "()V");
         g_eng.midCopyClipboard = env->GetMethodID(cls, "copyToClipboard", "(Ljava/lang/String;)V");
@@ -194,9 +197,21 @@ Java_com_worickb_renpysuite_MainActivity_nativeResize(JNIEnv*, jobject, jint w, 
 JNIEXPORT jint JNICALL
 Java_com_worickb_renpysuite_MainActivity_nativeRender(JNIEnv*, jobject) {
     if (g_eng.width <= 0 || g_eng.height <= 0 || !g_eng.vg) return 0;
+
+    bool busy = g_eng.suite.app.state.isBusy.load();
+    if (busy != g_eng.lastBusyState) {
+        g_eng.lastBusyState = busy;
+        if (g_eng.midKeepScreenOn) {
+            WithJNIEnv([&](JNIEnv* env) {
+                env->CallVoidMethod(g_eng.activityObj, g_eng.midKeepScreenOn, static_cast<jboolean>(busy));
+            });
+        }
+    }
+
     if (g_eng.suite.app.state.needsStoragePermission && CheckStoragePermJNI()) {
         g_eng.suite.app.state.needsStoragePermission = false;
     }
+
     g_eng.ui.BeginFrame(g_eng.width, g_eng.height);
     if (g_eng.ui.safeAreaTop > 0) {
         int topDp = static_cast<int>(static_cast<float>(g_eng.ui.safeAreaTop) / std::max(0.01f, g_eng.ui.dpiScale));
@@ -204,7 +219,8 @@ Java_com_worickb_renpysuite_MainActivity_nativeRender(JNIEnv*, jobject) {
     }
     g_eng.suite.app.Render(g_eng.ui);
     g_eng.ui.EndFrame();
-    return g_eng.suite.app.state.isBusy.load() ? 16 : static_cast<jint>(g_eng.ui.GetNextFrameDelayMs());
+
+    return busy ? 16 : static_cast<jint>(g_eng.ui.GetNextFrameDelayMs());
 }
 
 JNIEXPORT void JNICALL

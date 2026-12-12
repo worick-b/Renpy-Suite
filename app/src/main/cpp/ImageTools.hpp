@@ -98,7 +98,7 @@ public:
         state.progressTotal.store(total); state.progressCurrent.store(0);
         if (total == 0) { state.AppendLog("Nenhuma imagem PNG/JPG encontrada."); return; }
 
-        state.AppendLog("Total Imagens: " + std::to_string(total) + ". Convertendo para WebP");
+        state.AppendLog("Total Imagens: " + std::to_string(total));
         std::atomic<size_t> nextIdx{0}; std::atomic<int> okCount{0};
         bool limit1080p = state.convertWebp1080p;
 
